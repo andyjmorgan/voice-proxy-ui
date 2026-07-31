@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voice Proxy Tester — DonkeyWork</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ---------- DonkeyWork semantic tokens (plain-CSS port) ---------- */
+:root {
+  --background: #f8fafc;
+  --card: #ffffff;
+  --elevated: #f1f5f9;
+  --popover: #ffffff;
+  --foreground: #0f172a;
+  --secondary-fg: #475569;
+  --muted-fg: #64748b;
+  --faint-fg: #94a3b8;
+  --border-subtle: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #0891b2;
+  --accent-hover: #0e7490;
+  --accent-muted: rgba(8,145,178,0.1);
+  --success: #059669;
+  --warning: #d97706;
+  --destructive: #dc2626;
+  --grad-from: #0891b2;
+  --grad-to: #2563eb;
+  --shadow: 0 1px 2px rgba(15,23,42,0.06);
+  /* event family colors (light) */
+  --fam-session: #7c3aed;
+  --fam-input: #0891b2;
+  --fam-conversation: #059669;
+  --fam-response: #2563eb;
+  --fam-audio: #64748b;
+  --fam-mcp: #d97706;
+  --fam-error: #dc2626;
+  --fam-other: #64748b;
+}
+html[data-theme="dark"] {
+  --background: #0a0d12;
+  --card: #0f1318;
+  --elevated: #151a21;
+  --popover: #151a21;
+  --foreground: #ffffff;
+  --secondary-fg: #94a3b8;
+  --muted-fg: #94a3b8;
+  --faint-fg: #64748b;
+  --border-subtle: rgba(255,255,255,0.05);
+  --border: rgba(255,255,255,0.08);
+  --border-strong: rgba(255,255,255,0.12);
+  --accent: #22d3ee;
+  --accent-hover: #06b6d4;
+  --accent-muted: rgba(34,211,238,0.15);
+  --success: #10b981;
+  --warning: #f59e0b;
+  --destructive: #ef4444;
+  --grad-from: #06b6d4;
+  --grad-to: #2563eb;
+  --shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --fam-session: #a78bfa;
+  --fam-input: #22d3ee;
+  --fam-conversation: #34d399;
+  --fam-response: #60a5fa;
+  --fam-audio: #94a3b8;
+  --fam-mcp: #fbbf24;
+  --fam-error: #f87171;
+  --fam-other: #94a3b8;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  background: var(--background);
+  color: var(--foreground);
+  display: flex;
+  flex-direction: column;
+  transition: background .2s, color .2s;
+}
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+/* ---------- header: title row → Connectivity card → text row ---------- */
+header {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 16px;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+.titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: 4px; }
+.brand .logo {
+  width: 30px; height: 30px; border-radius: 8px; flex: none;
+  background: linear-gradient(135deg, var(--grad-from), var(--grad-to));
+  display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px;
+}
+.brand h1 { font-size: 16px; font-weight: 600; margin: 0; white-space: nowrap; }
+.brand .sub { font-size: 12px; color: var(--muted-fg); white-space: nowrap; }
+
+.connectivity {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 8px 14px;
+}
+.card-head {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 44px;
+  border: none; background: transparent; border-radius: 0; padding: 0;
+  text-align: left; cursor: pointer;
+}
+.card-head:hover { background: transparent; }
+.card-head:hover .chev { color: var(--accent); }
+.card-title { font-size: 13px; font-weight: 600; }
+.head-model { font-size: 12px; color: var(--muted-fg); display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chev { margin-left: auto; color: var(--muted-fg); transition: transform .2s; flex: none; }
+.card-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 8px; }
+.connectivity.collapsed .card-body { display: none; }
+.connectivity.collapsed .chev { transform: rotate(-90deg); }
+.connectivity.collapsed .head-model { display: inline; }
+.crow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* chat-app style: composer anchored under the transcript pane */
+.textbar { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); flex: none; }
+#textInput { flex: 1; min-width: 0; }
+input[type=text], input[type=password], select {
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-muted); }
+#gatewayUrl, #apiKey { flex: 1 1 100%; min-width: 0; }
+#modelSel { flex: 1 1 auto; min-width: 0; }
+select { cursor: pointer; }
+
+button {
+  font: inherit; font-size: 13px; font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--card); color: var(--foreground);
+  border-radius: 12px; padding: 7px 14px; cursor: pointer;
+  transition: all .2s;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+button:hover { background: var(--elevated); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary {
+  background: linear-gradient(135deg, var(--grad-from), var(--grad-to));
+  color: #fff; border: none;
+}
+button.primary:hover { filter: brightness(1.1); }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted-fg); }
+button.ghost:hover { background: var(--elevated); color: var(--foreground); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 999px; padding: 4px 12px;
+  font-size: 12px; font-weight: 600;
+  background: var(--elevated); color: var(--muted-fg);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint-fg); }
+.pill.connecting::before { background: var(--warning); animation: pulse 1s infinite; }
+.pill.connected { color: var(--success); border-color: var(--success); }
+.pill.connected::before { background: var(--success); }
+.pill.error { color: var(--destructive); border-color: var(--destructive); }
+.pill.error::before { background: var(--destructive); }
+@keyframes pulse { 50% { opacity: .3; } }
+
+/* ---------- controls bar ---------- */
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+#micBtn.live {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #fff; border-color: transparent;
+}
+.meter {
+  width: 120px; height: 8px; border-radius: 999px;
+  background: var(--elevated); overflow: hidden; border: 1px solid var(--border);
+}
+.meter > div {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--grad-from), var(--grad-to));
+  transition: width .06s linear;
+}
+.speech-flag {
+  font-size: 12px; font-weight: 600; color: var(--faint-fg);
+  padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--border-strong);
+  transition: all .15s;
+}
+.speech-flag.on { color: var(--success); border: 1px solid var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.latency { font-size: 12px; color: var(--muted-fg); }
+.latency b { color: var(--accent); font-weight: 600; }
+.devslot { display: contents; }
+.devpick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-fg); min-width: 0; }
+.devpick select { max-width: 190px; min-width: 0; font-size: 12px; padding: 5px 8px; }
+.devpick[hidden] { display: none; }
+.audio-ind { font-size: 11px; white-space: nowrap; color: var(--warning); flex: none; }
+.audio-ind.running { color: var(--success); }
+.audio-banner {
+  display: flex; justify-content: center;
+  margin: 10px 16px 0; width: calc(100% - 32px); min-height: 48px;
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  border: 1px solid var(--warning); color: var(--warning);
+  font-weight: 600; font-size: 14px; border-radius: 14px;
+}
+.audio-banner[hidden] { display: none; }
+.michint { flex-basis: 100%; font-size: 11px; color: var(--muted-fg); }
+.michint[hidden] { display: none; }
+
+/* ---------- main split ---------- */
+main {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: minmax(320px, 5fr) minmax(320px, 4fr);
+  gap: 12px; padding: 12px 16px;
+}
+.viewswitch { display: none; }
+.panel {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.panel-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600; font-size: 13px;
+}
+.panel-head .spacer { flex: 1; }
+.panel-body { flex: 1; overflow-y: auto; padding: 12px 14px; }
+
+/* transcripts */
+.turn { margin-bottom: 14px; max-width: 92%; }
+.turn .who { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--faint-fg); margin-bottom: 3px; display: flex; gap: 8px; align-items: baseline; }
+.turn .who .lat { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--accent); }
+.turn .bubble {
+  padding: 9px 13px; border-radius: 14px; line-height: 1.45;
+  border: 1px solid var(--border);
+  white-space: pre-wrap; word-break: break-word;
+}
+.turn.user { margin-left: auto; }
+.turn.user .who { justify-content: flex-end; }
+.turn.user .bubble { background: var(--accent-muted); border-color: transparent; }
+.turn.assistant .bubble { background: var(--elevated); }
+.turn .bubble.pending { color: var(--muted-fg); font-style: italic; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--elevated);
+  cursor: pointer; max-width: 100%;
+}
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint-fg); flex: none; }
+.chip.in_progress .dot { background: var(--warning); animation: pulse 1s infinite; }
+.chip.completed .dot { background: var(--success); }
+.chip.failed { border-color: var(--destructive); }
+.chip.failed .dot { background: var(--destructive); }
+.chip .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-args {
+  font-size: 11px; margin: 2px 0 6px; padding: 8px 10px;
+  background: var(--background); border: 1px solid var(--border); border-radius: 10px;
+  white-space: pre-wrap; word-break: break-all; color: var(--secondary-fg);
+  display: none;
+}
+.chip-args.open { display: block; }
+
+/* event console */
+.console-tools { display: flex; align-items: center; gap: 6px; }
+#filterBox { width: 130px; padding: 4px 8px; font-size: 12px; border-radius: 8px; }
+.panel-head button { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+.panel-head button.active { color: var(--accent); border-color: var(--accent); background: var(--accent-muted); }
+#console { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+.evt { border-bottom: 1px solid var(--border-subtle); padding: 3px 0; }
+.evt summary {
+  display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none;
+  white-space: nowrap; overflow: hidden;
+}
+.evt summary::-webkit-details-marker { display: none; }
+.evt .ts { color: var(--faint-fg); flex: none; }
+.evt .dir { flex: none; font-weight: 700; width: 12px; text-align: center; }
+.evt .dir.in { color: var(--success); }
+.evt .dir.out { color: var(--accent); }
+.evt .etype { overflow: hidden; text-overflow: ellipsis; }
+.evt .count {
+  flex: none; font-size: 10px; padding: 0 7px; border-radius: 999px;
+  background: var(--elevated); border: 1px solid var(--border); color: var(--muted-fg);
+}
+.evt pre {
+  margin: 4px 0 4px 20px; padding: 8px 10px; overflow-x: auto;
+  background: var(--background); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--secondary-fg); font-size: 11px; max-height: 260px; overflow-y: auto;
+}
+.empty { color: var(--faint-fg); text-align: center; padding: 30px 10px; font-size: 13px; }
+footer { padding: 6px 16px 10px; font-size: 11px; color: var(--faint-fg); text-align: center; }
+footer a { color: var(--accent); text-decoration: none; }
+
+/* ---------- mobile (≤800px): single column, Chat/Events tabs, thumb targets ---------- */
+@media (max-width: 800px) {
+  header {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  header { gap: 8px; }
+  .brand .sub { display: none; }
+  #themeBtn { flex: none; width: 44px; justify-content: center; padding: 7px 0; }
+  #connectBtn { flex: 1 1 auto; justify-content: center; padding: 7px 18px; }
+  input[type=text], input[type=password], select, button { min-height: 44px; }
+  .panel-head button, .evt summary, .card-head { min-height: 0; }
+  .card-head { min-height: 44px; }
+  #filterBox { min-height: 36px; }
+  .controls {
+    gap: 10px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  #micBtn {
+    flex: 1 1 100%; min-height: 56px; font-size: 16px; font-weight: 600;
+    justify-content: center; border-radius: 14px;
+  }
+  .meter { flex: 1 1 auto; }
+  /* mic picker lives in the Connectivity card body on mobile: full width */
+  #micPickMobileSlot .devpick { flex: 1 1 100%; }
+  #micPickMobileSlot .devpick select { flex: 1; max-width: none; }
+  #sendBtn { min-width: 76px; justify-content: center; }
+  .viewswitch {
+    display: flex; margin: 10px 12px 0;
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    background: var(--card);
+  }
+  .viewswitch button {
+    flex: 1; min-height: 44px; border: none; border-radius: 0;
+    background: transparent; color: var(--muted-fg); justify-content: center;
+  }
+  .viewswitch button.active { color: var(--accent); background: var(--accent-muted); font-weight: 600; }
+  main {
+    grid-template-columns: 1fr; grid-auto-rows: 1fr;
+    padding: 10px 12px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  body[data-view="chat"] #eventsPanel { display: none; }
+  body[data-view="events"] #chatPanel { display: none; }
+  .turn { max-width: 100%; }
+  footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+</style>
+</head>
+<body data-view="chat">
+
+<header>
+  <div class="titlebar">
+    <div class="brand">
+      <div class="logo">DW</div>
+      <div>
+        <h1>Voice Proxy Tester</h1>
+        <div class="sub">Realtime Voice Gateway</div>
+      </div>
+    </div>
+    <button class="ghost" id="themeBtn" title="Toggle theme">◐</button>
+  </div>
+
+  <section class="connectivity" id="connCard">
+    <button class="card-head" id="connHead" type="button" aria-expanded="true" title="Show/hide connection settings">
+      <span class="card-title">Connectivity</span>
+      <span class="pill" id="statePill" title="disconnected">disconnected</span>
+      <span class="audio-ind" id="audioInd" title="Audio output state">🔇 no audio ctx</span>
+      <span class="head-model mono" id="headModel"></span>
+      <span class="chev">▾</span>
+    </button>
+    <div class="card-body" id="connBody">
+      <div class="crow">
+        <input type="text" id="gatewayUrl" spellcheck="false" title="Gateway WebSocket URL">
+      </div>
+      <div class="crow">
+        <input type="password" id="apiKey" placeholder="API key" autocomplete="off" title="API key (stored in localStorage only)">
+      </div>
+      <div class="crow">
+        <select id="modelSel" title="Model">
+          <option>gemma-4-26b</option>
+          <option>gemma-4-e4b</option>
+          <option>gpt-realtime-mini</option>
+        </select>
+        <button class="primary" id="connectBtn">Connect</button>
+      </div>
+      <div class="crow" id="micPickMobileSlot"></div>
+    </div>
+  </section>
+
+</header>
+
+<div class="controls">
+  <button id="micBtn" disabled>🎙 Start mic</button>
+  <div class="meter" title="Mic level"><div id="meterFill"></div></div>
+  <span class="speech-flag" id="speechFlag">silence</span>
+  <span class="latency">speech→audio <b id="latVal">–</b></span>
+  <div class="michint" id="micHint" hidden>If replies are quiet while the mic is on, iPhone may be routing audio to the earpiece — raise the volume or use headphones.</div>
+  <span id="micPickDesktopSlot" class="devslot"><label class="devpick" id="micPick">
+    <span>Microphone</span>
+    <select id="micSel" aria-label="Microphone"><option value="">Default microphone</option></select>
+  </label></span>
+  <label class="devpick" id="spkPick" hidden>
+    <span>Speaker</span>
+    <select id="spkSel" aria-label="Speaker"><option value="">Default speaker</option></select>
+  </label>
+</div>
+
+<button id="audioBanner" class="audio-banner" hidden>🔇 Audio is blocked by the browser — tap here to enable</button>
+<!-- Playback exits through this media element (not ctx.destination) so the
+     browser's echo canceller sees it as an echo reference — otherwise the
+     mic re-captures the assistant's own TTS (Chrome + iOS Safari). -->
+<audio id="playEl" autoplay playsinline hidden></audio>
+
+<div class="viewswitch" role="tablist">
+  <button id="viewChat" class="active">Chat</button>
+  <button id="viewEvents">Events</button>
+</div>
+
+<main>
+  <section class="panel" id="chatPanel">
+    <div class="panel-head">Conversation<span class="spacer"></span>
+      <button id="clearConvBtn" class="ghost">Clear</button>
+    </div>
+    <div class="panel-body" id="conversation"><div class="empty">Connect and start talking — transcripts appear here.</div></div>
+    <div class="textbar">
+      <input type="text" id="textInput" placeholder="Type a message and press Enter…" disabled>
+      <button id="sendBtn" disabled>Send</button>
+    </div>
+  </section>
+
+  <section class="panel" id="eventsPanel">
+    <div class="panel-head">Events
+      <span class="spacer"></span>
+      <div class="console-tools">
+        <input type="text" id="filterBox" placeholder="filter…">
+        <button id="pauseBtn">Pause</button>
+        <button id="clearBtn">Clear</button>
+        <button id="dlBtn" title="Download JSONL">⬇</button>
+      </div>
+    </div>
+    <div class="panel-body" id="console"><div class="empty">Raw gateway events stream here.</div></div>
+  </section>
+</main>
+
+<footer>DonkeyWork · talks to <span class="mono" id="footUrl"></span> · key is kept in your browser's localStorage only</footer>
+
+<script>
+"use strict";
+/* =====================================================================
+ * Voice Proxy Tester — vanilla JS client for the Realtime Voice Gateway
+ * Auth: browser convention — Sec-WebSocket-Protocol entry
+ *       "openai-insecure-api-key.<key>" alongside "realtime".
+ * ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const LS = { url: 'rvp.url', model: 'rvp.model', key: 'rvp.key', theme: 'rvp.theme', mic: 'rvp.mic', spk: 'rvp.spk' };
+const DEFAULT_URL = 'wss://realtime.donkeywork.dev/v1/realtime';
+
+/* ---------- theme ---------- */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem(LS.theme, t);
+}
+applyTheme(localStorage.getItem(LS.theme) ||
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('themeBtn').onclick = () =>
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* ---------- audio device pickers ---------- */
+// Element-level sink selection (wider support than AudioContext.setSinkId)
+const canSetSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+
+function fillDeviceSelect(sel, devices, defaultLabel, savedId) {
+  sel.innerHTML = '';
+  sel.append(new Option(defaultLabel, ''));
+  let n = 0;
+  for (const d of devices) {
+    if (!d.deviceId || d.deviceId === 'default' || d.deviceId === 'communications') continue;
+    n++;
+    sel.append(new Option(d.label || `${defaultLabel.split(' ')[1] || 'Device'} ${n}`, d.deviceId));
+  }
+  sel.value = [...sel.options].some(o => o.value === savedId) ? savedId : ''; // vanished device → default
+  return n;
+}
+
+async function refreshDevices() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  let devs = [];
+  try { devs = await navigator.mediaDevices.enumerateDevices(); } catch { return; }
+  fillDeviceSelect($('micSel'), devs.filter(d => d.kind === 'audioinput'),
+    'Default microphone', localStorage.getItem(LS.mic) || '');
+  const outs = devs.filter(d => d.kind === 'audiooutput');
+  const nOuts = fillDeviceSelect($('spkSel'), outs,
+    'Default speaker', localStorage.getItem(LS.spk) || '');
+  // Output picker only where AudioContext.setSinkId exists AND there is a real choice
+  $('spkPick').hidden = !(canSetSink && nOuts > 1);
+}
+
+async function applySink() {
+  if (!canSetSink) return;
+  const id = localStorage.getItem(LS.spk) || '';
+  if (!id) return; // some Chrome builds throw on setSinkId('') — default needs no call
+  try { await $('playEl').setSinkId(id); } catch (e) { console.warn('setSinkId failed', e); }
+}
+
+$('micSel').onchange = async e => {
+  localStorage.setItem(LS.mic, e.target.value);
+  if (micOn) { stopMic(); try { await startMic(); } catch (err) { alert('Mic failed: ' + err.message); } }
+};
+$('spkSel').onchange = e => {
+  localStorage.setItem(LS.spk, e.target.value);
+  applySink();
+};
+navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
+refreshDevices();
+
+/* mic picker placement: mic bar on desktop, Connectivity card on mobile */
+const mobileMq = matchMedia('(max-width: 800px)');
+function placeMicPicker() {
+  ((mobileMq.matches ? $('micPickMobileSlot') : $('micPickDesktopSlot'))).appendChild($('micPick'));
+}
+mobileMq.addEventListener('change', placeMicPicker);
+placeMicPicker();
+
+/* ---------- mobile chrome: chat/events switch ---------- */
+function setView(v) {
+  document.body.dataset.view = v;
+  $('viewChat').classList.toggle('active', v === 'chat');
+  $('viewEvents').classList.toggle('active', v === 'events');
+}
+$('viewChat').onclick = () => setView('chat');
+$('viewEvents').onclick = () => setView('events');
+
+/* ---------- persisted connection fields ---------- */
+$('gatewayUrl').value = localStorage.getItem(LS.url) || DEFAULT_URL;
+$('modelSel').value = localStorage.getItem(LS.model) || 'gemma-4-26b';
+$('apiKey').value = localStorage.getItem(LS.key) || '';
+$('footUrl').textContent = $('gatewayUrl').value;
+$('gatewayUrl').onchange = e => { localStorage.setItem(LS.url, e.target.value); $('footUrl').textContent = e.target.value; };
+$('modelSel').onchange = e => {
+  localStorage.setItem(LS.model, e.target.value);
+  $('headModel').textContent = e.target.value;
+};
+$('headModel').textContent = $('modelSel').value;
+
+/* ---------- Connectivity card expand/collapse ---------- */
+function setConnCollapsed(c) {
+  $('connCard').classList.toggle('collapsed', c);
+  $('connHead').setAttribute('aria-expanded', String(!c));
+}
+$('connHead').onclick = () =>
+  setConnCollapsed(!$('connCard').classList.contains('collapsed'));
+$('apiKey').onchange = e => localStorage.setItem(LS.key, e.target.value);
+
+/* ---------- state ---------- */
+let ws = null;
+let micOn = false;
+let speechStoppedAt = 0;       // for speech→first-audio latency
+let responseCreateAt = 0;      // for text-turn latency
+let latencyShown = false;
+
+/* =====================================================================
+ * Event console
+ * ===================================================================== */
+const consoleEl = $('console');
+const events = [];             // {ts, dir, type, payload, count}
+let paused = false;
+let filterText = '';
+const MAX_DOM = 400;
+
+const FAMILY = [
+  [/^session\./, 'session'], [/^input_audio_buffer\./, 'input'],
+  [/^conversation\./, 'conversation'],
+  [/^response\.output_audio\.delta|^input_audio_buffer\.append/, 'audio'],
+  [/mcp/, 'mcp'], [/^response\./, 'response'], [/^error/, 'error'],
+];
+function familyOf(type) {
+  for (const [re, fam] of FAMILY) if (re.test(type)) return fam;
+  return 'other';
+}
+const AGGREGATE = new Set(['response.output_audio.delta', 'input_audio_buffer.append']);
+
+function logEvent(dir, type, payload) {
+  const last = events[events.length - 1];
+  if (AGGREGATE.has(type) && last && last.type === type && last.dir === dir) {
+    last.count++; last.ts = Date.now();
+    if (!paused && last.el) {
+      const c = last.el.querySelector('.count');
+      if (c) c.textContent = '×' + last.count;
+    }
+    return;
+  }
+  const entry = { ts: Date.now(), dir, type, payload, count: 1, el: null };
+  events.push(entry);
+  if (events.length > 5000) events.shift();
+  if (!paused) renderEvent(entry);
+}
+
+function fmtTs(ms) {
+  const d = new Date(ms);
+  return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+}
+
+function renderEvent(e) {
+  if (filterText && !e.type.includes(filterText)) return;
+  const empty = consoleEl.querySelector('.empty');
+  if (empty) empty.remove();
+  const det = document.createElement('details');
+  det.className = 'evt';
+  const fam = familyOf(e.type);
+  const isAgg = AGGREGATE.has(e.type);
+  det.innerHTML =
+    `<summary><span class="ts">${fmtTs(e.ts)}</span>` +
+    `<span class="dir ${e.dir}">${e.dir === 'in' ? '←' : '→'}</span>` +
+    `<span class="etype" style="color:var(--fam-${fam})">${e.type}</span>` +
+    (isAgg ? `<span class="count">×${e.count}</span>` : '') +
+    `</summary>`;
+  det.addEventListener('toggle', () => {
+    if (det.open && !det.querySelector('pre')) {
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(e.payload, null, 2);
+      det.appendChild(pre);
+    }
+  });
+  e.el = det;
+  consoleEl.appendChild(det);
+  while (consoleEl.children.length > MAX_DOM) consoleEl.firstChild.remove();
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
+function rerenderConsole() {
+  consoleEl.innerHTML = '';
+  for (const e of events.slice(-MAX_DOM)) renderEvent(e);
+  if (!consoleEl.children.length)
+    consoleEl.innerHTML = '<div class="empty">No events match.</div>';
+}
+
+$('filterBox').oninput = e => { filterText = e.target.value.trim(); rerenderConsole(); };
+$('pauseBtn').onclick = () => {
+  paused = !paused;
+  $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+  $('pauseBtn').classList.toggle('active', paused);
+  if (!paused) rerenderConsole();
+};
+$('clearBtn').onclick = () => { events.length = 0; consoleEl.innerHTML = '<div class="empty">Cleared.</div>'; };
+$('dlBtn').onclick = () => {
+  const lines = events.map(e => JSON.stringify({
+    ts: new Date(e.ts).toISOString(), dir: e.dir, type: e.type,
+    ...(e.count > 1 ? { aggregated: e.count } : {}), event: e.payload,
+  }));
+  const blob = new Blob([lines.join('\n') + '\n'], { type: 'application/x-ndjson' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'rvp-events-' + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+/* =====================================================================
+ * Conversation view
+ * ===================================================================== */
+const convEl = $('conversation');
+const turns = new Map();   // key → {el, bubble, textSpan}
+const toolChips = new Map(); // item_id → {chipEl, argsEl, args}
+
+function clearEmpty() { const e = convEl.querySelector('.empty'); if (e) e.remove(); }
+
+function addTurn(key, role, text, pending) {
+  clearEmpty();
+  const div = document.createElement('div');
+  div.className = 'turn ' + role;
+  div.innerHTML = `<div class="who">${role === 'user' ? 'You' : 'Assistant'}</div>` +
+    `<div class="chips" style="display:none"></div>` +
+    `<div class="bubble${pending ? ' pending' : ''}">${''}</div>`;
+  div.querySelector('.bubble').textContent = text;
+  convEl.appendChild(div);
+  convEl.scrollTop = convEl.scrollHeight;
+  const t = { el: div, bubble: div.querySelector('.bubble'), chips: div.querySelector('.chips'), who: div.querySelector('.who') };
+  turns.set(key, t);
+  return t;
+}
+function turnFor(key, role, pendingText) {
+  return turns.get(key) || addTurn(key, role, pendingText ?? '', !!pendingText);
+}
+function setTurnText(key, text, pending) {
+  const t = turns.get(key);
+  if (!t) return;
+  t.bubble.textContent = text;
+  t.bubble.classList.toggle('pending', !!pending);
+  convEl.scrollTop = convEl.scrollHeight;
+}
+function appendTurnText(key, role, delta) {
+  const t = turnFor(key, role);
+  t.bubble.classList.remove('pending');
+  t.bubble.textContent += delta;
+  convEl.scrollTop = convEl.scrollHeight;
+}
+function markLatency(key, ms) {
+  const t = turns.get(key);
+  if (t && !t.who.querySelector('.lat')) {
+    const s = document.createElement('span');
+    s.className = 'lat';
+    s.textContent = ms + ' ms to audio';
+    t.who.appendChild(s);
+  }
+}
+$('clearConvBtn').onclick = () => {
+  turns.clear(); toolChips.clear();
+  convEl.innerHTML = '<div class="empty">Cleared.</div>';
+};
+
+function addToolChip(responseKey, itemId, name) {
+  const t = turnFor(responseKey, 'assistant');
+  t.chips.style.display = 'flex';
+  const chip = document.createElement('span');
+  chip.className = 'chip in_progress';
+  chip.innerHTML = `<span class="dot"></span><span class="name"></span>`;
+  chip.querySelector('.name').textContent = name || 'tool';
+  const args = document.createElement('div');
+  args.className = 'chip-args mono';
+  args.textContent = '';
+  chip.onclick = () => args.classList.toggle('open');
+  t.chips.appendChild(chip);
+  t.chips.insertAdjacentElement('afterend', args);
+  toolChips.set(itemId, { chip, args, buf: '' });
+  convEl.scrollTop = convEl.scrollHeight;
+}
+function chipArgsDelta(itemId, delta) {
+  const c = toolChips.get(itemId);
+  if (c) { c.buf += delta; c.args.textContent = c.buf; }
+}
+function chipArgsDone(itemId, argsStr) {
+  const c = toolChips.get(itemId);
+  if (!c) return;
+  try { c.args.textContent = JSON.stringify(JSON.parse(argsStr), null, 2); }
+  catch { c.args.textContent = argsStr; }
+}
+function chipStatus(itemId, status) {
+  const c = toolChips.get(itemId);
+  if (c) { c.chip.classList.remove('in_progress', 'completed', 'failed'); c.chip.classList.add(status); }
+}
+
+/* =====================================================================
+ * Audio playback — 24 kHz mono PCM16 queue with barge-in flush
+ * ===================================================================== */
+let playCtx = null;
+let playDest = null; // MediaStreamAudioDestinationNode feeding #playEl
+let playNextAt = 0;
+let playCarry = new Uint8Array(0);   // odd-byte carry for sample alignment
+const activeSources = new Set();
+
+function ensurePlayCtx() {
+  if (!playCtx || playCtx.state === 'closed') {
+    // NO sampleRate option: forcing 24000 silently produces no output on
+    // iOS Safari (48k hardware). playDelta resamples 24k → ctx rate instead.
+    playCtx = new (window.AudioContext || window.webkitAudioContext)();
+    playCtx.onstatechange = updateAudioState;
+    // Playback goes ctx → MediaStreamDestination → <audio>, NOT
+    // ctx.destination: browser AEC only cancels media-element/WebRTC
+    // output, so this is what stops the mic hearing the assistant.
+    playDest = playCtx.createMediaStreamDestination();
+    const el = $('playEl');
+    el.srcObject = playDest.stream;
+    el.onplay = updateAudioState;
+    el.onpause = updateAudioState;
+    applySink(); // element-level speaker routing where supported
+    el.play().then(updateAudioState, () => updateAudioState());
+  }
+  if (playCtx.state === 'suspended') playCtx.resume().then(updateAudioState, () => {});
+  updateAudioState();
+  return playCtx;
+}
+
+// Awaited gesture unlock — call from real user-gesture handlers.
+// Resumes the context AND starts the output element (iOS needs the
+// element.play() to happen inside a gesture too).
+async function unlockAudio() {
+  const ctx = ensurePlayCtx();
+  try { await ctx.resume(); } catch {}
+  try { await $('playEl').play(); } catch {}
+  updateAudioState();
+}
+
+function updateAudioState() {
+  const el = $('playEl');
+  const st = playCtx ? playCtx.state : 'none';
+  const ok = st === 'running' && el.srcObject && !el.paused;
+  const ind = $('audioInd');
+  ind.textContent = ok ? '🔊 running'
+    : '🔇 ' + (st === 'none' ? 'no audio ctx' : st !== 'running' ? st : 'output paused');
+  ind.classList.toggle('running', ok);
+  if (ok) $('audioBanner').hidden = true;
+}
+
+// Any gesture anywhere revives a suspended context / paused element
+// (iOS re-suspends liberally).
+for (const evName of ['pointerdown', 'touchend']) {
+  document.addEventListener(evName, () => {
+    if (playCtx && playCtx.state === 'suspended')
+      playCtx.resume().then(updateAudioState, () => {});
+    const el = $('playEl');
+    if (el.srcObject && el.paused) el.play().then(updateAudioState, () => {});
+  }, { passive: true });
+}
+$('audioBanner').onclick = () => unlockAudio();
+
+function playDelta(b64) {
+  const ctx = ensurePlayCtx();
+  const raw = atob(b64);
+  let bytes = new Uint8Array(playCarry.length + raw.length);
+  bytes.set(playCarry);
+  for (let i = 0; i < raw.length; i++) bytes[playCarry.length + i] = raw.charCodeAt(i);
+  const usable = bytes.length & ~1;          // keep sample-aligned
+  playCarry = bytes.slice(usable);
+  if (!usable) return;
+  const n = usable / 2;
+  const i16 = new Int16Array(bytes.buffer, 0, n);
+  const f32 = new Float32Array(n);
+  for (let i = 0; i < n; i++) f32[i] = i16[i] / 32768;
+  // Resample if the context refused 24 kHz (some browsers/devices)
+  let buf;
+  if (ctx.sampleRate === 24000) {
+    buf = ctx.createBuffer(1, n, 24000);
+    buf.getChannelData(0).set(f32);
+  } else {
+    const ratio = ctx.sampleRate / 24000;
+    const outN = Math.max(1, Math.round(n * ratio));
+    buf = ctx.createBuffer(1, outN, ctx.sampleRate);
+    const out = buf.getChannelData(0);
+    for (let i = 0; i < outN; i++) {
+      const pos = i / ratio, i0 = Math.floor(pos), frac = pos - i0;
+      out[i] = f32[Math.min(i0, n - 1)] * (1 - frac) + f32[Math.min(i0 + 1, n - 1)] * frac;
+    }
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(playDest); // via the media element, never ctx.destination (AEC)
+  const startAt = Math.max(ctx.currentTime + 0.04, playNextAt);
+  src.start(startAt);
+  playNextAt = startAt + buf.duration;
+  activeSources.add(src);
+  src.onended = () => activeSources.delete(src);
+}
+
+function flushPlayback() {
+  for (const s of activeSources) { try { s.stop(); } catch {} }
+  activeSources.clear();
+  playNextAt = 0;
+  playCarry = new Uint8Array(0);
+}
+
+/* =====================================================================
+ * Mic capture — AudioWorklet (ScriptProcessor fallback) → 24 kHz PCM16
+ * ===================================================================== */
+let micCtx = null, micStream = null, micNode = null, micSrc = null;
+let resamplePos = 0;
+let floatQueue = [];   // pending Float32Arrays at mic rate
+let queuedSamples = 0;
+
+const WORKLET_SRC = `
+class Tap extends AudioWorkletProcessor {
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) this.port.postMessage(ch.slice(0));
+    return true;
+  }
+}
+registerProcessor('rvp-tap', Tap);`;
+
+function onMicChunk(f32) {
+  // level meter (RMS of this chunk)
+  let sum = 0;
+  for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+  const rms = Math.sqrt(sum / f32.length);
+  $('meterFill').style.width = Math.min(100, rms * 300) + '%';
+
+  floatQueue.push(f32);
+  queuedSamples += f32.length;
+  const inRate = micCtx.sampleRate;
+  const need = Math.ceil(2400 * inRate / 24000); // ~100ms at mic rate
+  while (queuedSamples >= need) {
+    // splice `need` samples into one array
+    const block = new Float32Array(need);
+    let filled = 0;
+    while (filled < need) {
+      const head = floatQueue[0];
+      const take = Math.min(head.length, need - filled);
+      block.set(head.subarray(0, take), filled);
+      filled += take;
+      if (take === head.length) floatQueue.shift();
+      else floatQueue[0] = head.subarray(take);
+    }
+    queuedSamples -= need;
+    sendPcmBlock(block, inRate);
+  }
+}
+
+function sendPcmBlock(f32, inRate) {
+  if (!ws || ws.readyState !== 1) return;
+  // linear resample to 24k
+  const ratio = inRate / 24000;
+  const outN = Math.floor(f32.length / ratio);
+  const i16 = new Int16Array(outN);
+  for (let i = 0; i < outN; i++) {
+    const pos = i * ratio, i0 = Math.floor(pos), frac = pos - i0;
+    const s = f32[Math.min(i0, f32.length - 1)] * (1 - frac) + f32[Math.min(i0 + 1, f32.length - 1)] * frac;
+    i16[i] = Math.max(-32768, Math.min(32767, Math.round(s * 32767)));
+  }
+  const bytes = new Uint8Array(i16.buffer);
+  let bin = '';
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  sendEvent({ type: 'input_audio_buffer.append', audio: btoa(bin) });
+}
+
+async function startMic() {
+  const micId = $('micSel').value;
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+      // "ideal" (not "exact") so a vanished device falls back to default
+      ...(micId ? { deviceId: { ideal: micId } } : {}),
+    },
+  });
+  refreshDevices(); // permission granted → labels become available
+  micCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await micCtx.resume();
+  micSrc = micCtx.createMediaStreamSource(micStream);
+  floatQueue = []; queuedSamples = 0;
+  if (micCtx.audioWorklet) {
+    const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
+    await micCtx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    micNode = new AudioWorkletNode(micCtx, 'rvp-tap');
+    micNode.port.onmessage = e => onMicChunk(e.data);
+    micSrc.connect(micNode);
+    // worklet needs no output connection; keep graph alive via a muted gain
+    const g = micCtx.createGain(); g.gain.value = 0;
+    micNode.connect(g).connect(micCtx.destination);
+  } else {
+    micNode = micCtx.createScriptProcessor(4096, 1, 1);
+    micNode.onaudioprocess = e => onMicChunk(e.inputBuffer.getChannelData(0).slice(0));
+    micSrc.connect(micNode);
+    const g = micCtx.createGain(); g.gain.value = 0;
+    micNode.connect(g).connect(micCtx.destination);
+  }
+  micOn = true;
+  $('micBtn').textContent = '⏹ Stop mic';
+  $('micBtn').classList.add('live');
+  $('micHint').hidden = !IS_IOS; // earpiece routing caveat while capturing
+  await unlockAudio(); // unlock playback inside this user gesture
+}
+
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function stopMic() {
+  micOn = false;
+  if (micNode) { try { micNode.disconnect(); } catch {} micNode = null; }
+  if (micSrc) { try { micSrc.disconnect(); } catch {} micSrc = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (micCtx) { micCtx.close(); micCtx = null; }
+  $('meterFill').style.width = '0%';
+  $('micBtn').textContent = '🎙 Start mic';
+  $('micBtn').classList.remove('live');
+  $('micHint').hidden = true;
+  setSpeech(false);
+}
+
+$('micBtn').onclick = async () => {
+  if (micOn) return stopMic();
+  try { await startMic(); }
+  catch (err) { alert('Mic failed: ' + err.message); }
+};
+
+function setSpeech(on) {
+  $('speechFlag').textContent = on ? 'speech' : 'silence';
+  $('speechFlag').classList.toggle('on', on);
+}
+
+/* =====================================================================
+ * WebSocket connection
+ * ===================================================================== */
+function setState(s) {
+  const pill = $('statePill');
+  pill.textContent = s;
+  pill.title = s;
+  // connected → tuck the card away to its slim header; any drop → bring it back
+  if (s === 'connected') setConnCollapsed(true);
+  else if (s === 'disconnected' || s === 'error') setConnCollapsed(false);
+  pill.className = 'pill ' + (s === 'connected' ? 'connected' : s === 'connecting' ? 'connecting' : s === 'error' ? 'error' : '');
+  const on = s === 'connected';
+  $('micBtn').disabled = !on;
+  $('textInput').disabled = !on;
+  $('sendBtn').disabled = !on;
+  $('connectBtn').textContent = (on || s === 'connecting') ? 'Disconnect' : 'Connect';
+  $('connectBtn').classList.toggle('primary', !(on || s === 'connecting'));
+}
+
+function sendEvent(ev) {
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify(ev));
+  logEvent('out', ev.type, ev.type === 'input_audio_buffer.append'
+    ? { type: ev.type, audio: `<${ev.audio.length} b64 chars>` } : ev);
+}
+
+async function connect() {
+  const base = $('gatewayUrl').value.trim();
+  const model = $('modelSel').value;
+  const key = $('apiKey').value.trim();
+  if (!key) { setConnCollapsed(false); $('apiKey').focus(); return; }
+  localStorage.setItem(LS.key, key);
+  await unlockAudio(); // iOS/Android: create+resume audio output inside this tap
+  const url = base + (base.includes('?') ? '&' : '?') + 'model=' + encodeURIComponent(model);
+  setState('connecting');
+  try {
+    ws = new WebSocket(url, ['realtime', 'openai-insecure-api-key.' + key]);
+  } catch (err) {
+    setState('error');
+    alert('WebSocket failed: ' + err.message);
+    return;
+  }
+  ws.onopen = () => setState('connected');
+  ws.onclose = e => {
+    setState(e.code === 1000 ? 'disconnected' : 'error');
+    logEvent('in', 'ws.close', { code: e.code, reason: e.reason || '(auth failures close before open)' });
+    stopMic();
+    flushPlayback();
+    ws = null;
+  };
+  ws.onerror = () => { /* onclose carries the detail browsers expose */ };
+  ws.onmessage = m => {
+    let ev;
+    try { ev = JSON.parse(m.data); } catch { return; }
+    logEvent('in', ev.type || '?', ev);
+    handleServerEvent(ev);
+  };
+}
+
+function disconnect() {
+  if (ws) ws.close(1000, 'bye');
+  stopMic();
+  flushPlayback();
+  setState('disconnected');
+}
+
+$('connectBtn').onclick = () => (ws ? disconnect() : connect());
+
+/* ---------- typed turns ---------- */
+function sendText() {
+  const text = $('textInput').value.trim();
+  if (!text || !ws) return;
+  $('textInput').value = '';
+  addTurn('text_' + Date.now(), 'user', text, false);
+  sendEvent({
+    type: 'conversation.item.create',
+    item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
+  });
+  responseCreateAt = performance.now();
+  latencyShown = false;
+  sendEvent({ type: 'response.create' });
+}
+$('sendBtn').onclick = sendText;
+$('textInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendText(); });
+
+/* =====================================================================
+ * Server event handling
+ * ===================================================================== */
+let currentResponseKey = null;
+let audioDiagRespId = null; // first-delta-per-response playback diagnostics
+
+function handleServerEvent(ev) {
+  switch (ev.type) {
+    case 'input_audio_buffer.speech_started':
+      setSpeech(true);
+      flushPlayback();          // barge-in: kill local audio immediately
+      break;
+
+    case 'input_audio_buffer.speech_stopped':
+      setSpeech(false);
+      speechStoppedAt = performance.now();
+      latencyShown = false;
+      break;
+
+    case 'input_audio_buffer.committed':
+      if (ev.item_id) turnFor('u_' + ev.item_id, 'user', '…transcribing');
+      break;
+
+    case 'conversation.item.input_audio_transcription.completed': {
+      const key = 'u_' + ev.item_id;
+      turnFor(key, 'user', '');
+      setTurnText(key, ev.transcript || '(empty)', false);
+      break;
+    }
+
+    case 'response.created':
+      currentResponseKey = 'r_' + (ev.response?.id || Date.now());
+      break;
+
+    case 'response.output_item.added': {
+      const item = ev.item || {};
+      if (item.type === 'mcp_call' || item.type === 'function_call') {
+        addToolChip(currentResponseKey || ('r_' + ev.response_id), item.id, item.name || item.tool_name);
+      }
+      break;
+    }
+
+    case 'response.mcp_call_arguments.delta':
+      chipArgsDelta(ev.item_id, ev.delta || '');
+      break;
+    case 'response.mcp_call_arguments.done':
+      chipArgsDone(ev.item_id, ev.arguments || '');
+      break;
+    case 'response.mcp_call.in_progress':
+      chipStatus(ev.item_id, 'in_progress');
+      break;
+    case 'response.mcp_call.completed':
+      chipStatus(ev.item_id, 'completed');
+      break;
+    case 'response.mcp_call.failed':
+      chipStatus(ev.item_id, 'failed');
+      break;
+
+    case 'response.output_audio_transcript.delta':
+      appendTurnText(currentResponseKey || ('r_' + ev.response_id), 'assistant', ev.delta || '');
+      break;
+
+    case 'response.output_audio.delta': {
+      if (ev.response_id !== audioDiagRespId) {
+        audioDiagRespId = ev.response_id;
+        logEvent('in', 'local.playback_state', {
+          type: 'local.playback_state',
+          note: 'synthetic client-side diagnostic (not a gateway event)',
+          ctx_state: playCtx ? playCtx.state : 'none',
+          ctx_sample_rate: playCtx ? playCtx.sampleRate : null,
+          output_el_paused: $('playEl').srcObject ? $('playEl').paused : null,
+          response_id: ev.response_id,
+        });
+      }
+      if (!playCtx || playCtx.state !== 'running' || $('playEl').paused)
+        $('audioBanner').hidden = false;
+      if (ev.delta) playDelta(ev.delta);
+      if (!latencyShown) {
+        const t0 = speechStoppedAt || responseCreateAt;
+        if (t0) {
+          const ms = Math.round(performance.now() - t0);
+          $('latVal').textContent = ms + ' ms';
+          markLatency(currentResponseKey || ('r_' + ev.response_id), ms);
+        }
+        latencyShown = true;
+        speechStoppedAt = 0; responseCreateAt = 0;
+      }
+      break;
+    }
+
+    case 'error': {
+      const key = 'err_' + Date.now();
+      addTurn(key, 'assistant', '', false);
+      const t = turns.get(key);
+      t.bubble.textContent = '⚠ ' + (ev.error?.message || JSON.stringify(ev.error));
+      t.bubble.style.borderColor = 'var(--destructive)';
+      break;
+    }
+  }
+}
+</script>
+</body>
+</html>
