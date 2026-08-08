@@ -203,6 +203,10 @@ button.ghost:hover { background: var(--elevated); color: var(--foreground); }
   transition: all .15s;
 }
 .speech-flag.on { color: var(--success); border: 1px solid var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.speech-flag.gate { color: var(--warning); border: 1px solid var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.speech-flag.gate[hidden] { display: none; }
+.meter.gated { opacity: .35; }
+.devpick input[type=checkbox] { width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); margin: 0; }
 .latency { font-size: 12px; color: var(--muted-fg); }
 .latency b { color: var(--accent); font-weight: 600; }
 .devslot { display: contents; }
@@ -411,7 +415,12 @@ footer a { color: var(--accent); text-decoration: none; }
   <button id="micBtn" disabled>🎙 Start mic</button>
   <div class="meter" title="Mic level"><div id="meterFill"></div></div>
   <span class="speech-flag" id="speechFlag">silence</span>
+  <span class="speech-flag gate" id="gateFlag" hidden>mic muted while speaking</span>
   <span class="latency">speech→audio <b id="latVal">–</b></span>
+  <label class="devpick" title="ON: talk over the assistant (full duplex). OFF: mic is gated while the assistant speaks — required on iPhone, whose echo cancellation lets the assistant hear itself.">
+    <span>Barge-in</span>
+    <input type="checkbox" id="bargeToggle">
+  </label>
   <div class="michint" id="micHint" hidden>If replies are quiet while the mic is on, iPhone may be routing audio to the earpiece — raise the volume or use headphones.</div>
   <span id="micPickDesktopSlot" class="devslot"><label class="devpick" id="micPick">
     <span>Microphone</span>
@@ -471,7 +480,9 @@ footer a { color: var(--accent); text-decoration: none; }
  * ===================================================================== */
 
 const $ = id => document.getElementById(id);
-const LS = { url: 'rvp.url', model: 'rvp.model', key: 'rvp.key', theme: 'rvp.theme', mic: 'rvp.mic', spk: 'rvp.spk' };
+const LS = { url: 'rvp.url', model: 'rvp.model', key: 'rvp.key', theme: 'rvp.theme', mic: 'rvp.mic', spk: 'rvp.spk', barge: 'rvp.barge' };
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const DEFAULT_URL = 'wss://realtime.donkeywork.dev/v1/realtime';
 
 /* ---------- theme ---------- */
@@ -808,6 +819,10 @@ function updateAudioState() {
     : '🔇 ' + (st === 'none' ? 'no audio ctx' : st !== 'running' ? st : 'output paused');
   ind.classList.toggle('running', ok);
   if (ok) $('audioBanner').hidden = true;
+  // iOS pauses the element on output-route changes (speaker ↔ earpiece ↔
+  // headphones). Mid-session that must surface as the tappable banner, not
+  // a silent death.
+  else if (playCtx && ws) $('audioBanner').hidden = false;
 }
 
 // Any gesture anywhere revives a suspended context / paused element
@@ -857,7 +872,13 @@ function playDelta(b64) {
   src.start(startAt);
   playNextAt = startAt + buf.duration;
   activeSources.add(src);
-  src.onended = () => activeSources.delete(src);
+  src.onended = () => {
+    activeSources.delete(src);
+    // Queue fully drained → clamp the schedule cursor so the NEXT response
+    // never schedules against a stale future timeline.
+    if (activeSources.size === 0 && playCtx)
+      playNextAt = Math.min(playNextAt, playCtx.currentTime);
+  };
 }
 
 function flushPlayback() {
@@ -865,6 +886,36 @@ function flushPlayback() {
   activeSources.clear();
   playNextAt = 0;
   playCarry = new Uint8Array(0);
+  gateUntil = 0; // reopen the half-duplex gate immediately
+}
+
+/* =====================================================================
+ * Half-duplex gating — iOS Safari's AEC cannot be trusted to cancel page
+ * audio (the assistant hears itself: echo → speech_started → barge-in →
+ * transcribed echo → response → …). With Barge-in OFF, mic frames are
+ * dropped client-side while assistant audio is playing, +300ms hangover.
+ * ===================================================================== */
+let gateUntil = 0; // in playCtx time
+const bargeSaved = localStorage.getItem(LS.barge);
+$('bargeToggle').checked = bargeSaved === null ? !IS_IOS : bargeSaved === '1';
+$('bargeToggle').onchange = e => {
+  localStorage.setItem(LS.barge, e.target.checked ? '1' : '0');
+  setGateUI(false);
+};
+
+function assistantAudioActive() {
+  if (!playCtx) return false;
+  const now = playCtx.currentTime;
+  if (activeSources.size > 0 || playNextAt > now) {
+    gateUntil = now + 0.3; // hangover rides along until the queue drains
+    return true;
+  }
+  return now < gateUntil;
+}
+
+function setGateUI(on) {
+  $('gateFlag').hidden = !on;
+  document.querySelector('.meter').classList.toggle('gated', on);
 }
 
 /* =====================================================================
@@ -915,6 +966,10 @@ function onMicChunk(f32) {
 
 function sendPcmBlock(f32, inRate) {
   if (!ws || ws.readyState !== 1) return;
+  // Half-duplex: with Barge-in off, drop frames while the assistant speaks
+  // (worklet keeps running so the meter stays live and restart is instant).
+  if (!$('bargeToggle').checked && assistantAudioActive()) { setGateUI(true); return; }
+  setGateUI(false);
   // linear resample to 24k
   const ratio = inRate / 24000;
   const outN = Math.floor(f32.length / ratio);
@@ -970,9 +1025,6 @@ async function startMic() {
   await unlockAudio(); // unlock playback inside this user gesture
 }
 
-const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
 function stopMic() {
   micOn = false;
   if (micNode) { try { micNode.disconnect(); } catch {} micNode = null; }
@@ -983,6 +1035,7 @@ function stopMic() {
   $('micBtn').textContent = '🎙 Start mic';
   $('micBtn').classList.remove('live');
   $('micHint').hidden = true;
+  setGateUI(false);
   setSpeech(false);
 }
 
@@ -1092,7 +1145,11 @@ function handleServerEvent(ev) {
   switch (ev.type) {
     case 'input_audio_buffer.speech_started':
       setSpeech(true);
-      flushPlayback();          // barge-in: kill local audio immediately
+      // Barge-in: kill local audio — but only when something is actually
+      // playing/scheduled. A spurious speech_started between turns (server
+      // VAD hearing residual echo) must not wedge the playback timeline.
+      if (activeSources.size > 0 || (playCtx && playNextAt > playCtx.currentTime))
+        flushPlayback();
       break;
 
     case 'input_audio_buffer.speech_stopped':
@@ -1171,6 +1228,15 @@ function handleServerEvent(ev) {
       }
       break;
     }
+
+    case 'response.output_audio.done':
+    case 'response.done':
+      // A response whose final delta had odd length leaves a stale carry
+      // byte that would byte-shift the ENTIRE next response into static.
+      playCarry = new Uint8Array(0);
+      if (activeSources.size === 0 && playCtx)
+        playNextAt = Math.min(playNextAt, playCtx.currentTime);
+      break;
 
     case 'error': {
       const key = 'err_' + Date.now();
