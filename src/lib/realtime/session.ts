@@ -42,6 +42,7 @@ class SessionController {
   private speechStoppedAt = 0
   private responseCreateAt = 0
   private responsePcm: Uint8Array[] = []
+  private wavEl: HTMLAudioElement | null = null
   private latencyShown = false
   bargeIn = localStorage.getItem(LS.barge) === null ? !IS_IOS : localStorage.getItem(LS.barge) === '1'
 
@@ -276,9 +277,19 @@ class SessionController {
   replayLastAsWav(): void {
     const b64 = localStorage.getItem(LS.lastAudio)
     if (!b64) return
+    // Single player: a second click restarts instead of overlapping
+    if (this.wavEl) {
+      this.wavEl.pause()
+      if (this.wavEl.src.startsWith('blob:')) URL.revokeObjectURL(this.wavEl.src)
+      this.wavEl = null
+    }
     const url = URL.createObjectURL(pcm16ToWav(base64ToBytes(b64)))
     const el = new Audio(url)
-    el.onended = () => URL.revokeObjectURL(url)
+    el.onended = () => {
+      URL.revokeObjectURL(url)
+      if (this.wavEl === el) this.wavEl = null
+    }
+    this.wavEl = el
     void el.play()
   }
 
