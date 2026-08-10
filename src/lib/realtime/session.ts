@@ -64,9 +64,17 @@ class SessionController {
 
   private ensurePlayback(): PlaybackEngine {
     if (!this.playCtx || this.playCtx.state === 'closed') {
-      // NO sampleRate option: forcing 24000 silently produces no output on
-      // iOS Safari (48k hardware); the engine resamples instead.
-      this.playCtx = new AudioContext()
+      // Desktop: run the context AT the wire rate so speech is never
+      // buffer-resampled (Chromium's AudioBufferSourceNode resamples with
+      // linear interpolation - audibly tinny); the browser's output stage
+      // converts 24k -> device rate with a proper filter, same as WAV
+      // playback. iOS keeps the default rate: forcing 24000 silently
+      // produces no output there (48k hardware).
+      try {
+        this.playCtx = IS_IOS ? new AudioContext() : new AudioContext({ sampleRate: WIRE_RATE })
+      } catch {
+        this.playCtx = new AudioContext()
+      }
       const dest = this.playCtx.createMediaStreamDestination()
       if (this.playEl) {
         this.playEl.srcObject = dest.stream
