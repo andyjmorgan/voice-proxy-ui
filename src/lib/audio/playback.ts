@@ -191,8 +191,17 @@ export class PlaybackEngine {
   }
 }
 
-/** Real-browser PlaybackContext over an AudioContext + MediaStream element. */
-export function browserPlaybackContext(ctx: AudioContext, dest: MediaStreamAudioDestinationNode): PlaybackContext {
+/** Real-browser PlaybackContext over an AudioContext.
+ *
+ * target() decides the output route per buffer:
+ *  - the MediaStreamDestination (→ <audio> element): AEC-safe — the browser
+ *    echo canceller uses element output as its reference — but Chromium's
+ *    MediaStream→element playout eases in at stream start (time-stretch),
+ *    the confirmed cause of "slow at the start, catches up" (2026-08-10)
+ *  - ctx.destination: clean rendering, no AEC reference — pair with
+ *    half-duplex gating (barge-in off) or headphones
+ */
+export function browserPlaybackContext(ctx: AudioContext, target: () => AudioNode): PlaybackContext {
   return {
     get currentTime() {
       return ctx.currentTime
@@ -204,7 +213,7 @@ export function browserPlaybackContext(ctx: AudioContext, dest: MediaStreamAudio
     schedule(buffer, at, onEnded) {
       const src = ctx.createBufferSource()
       src.buffer = buffer
-      src.connect(dest) // via the media element, never ctx.destination (AEC)
+      src.connect(target())
       src.onended = onEnded
       src.start(at)
       return { stop: () => src.stop() }

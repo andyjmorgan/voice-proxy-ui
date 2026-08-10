@@ -40,6 +40,7 @@ export function ControlsBar() {
   const { wsStatus, micOn, micLevel, speech, gated, latencyMs, lastAudioS } = useStore()
   const { mics, spks } = useDevices()
   const [barge, setBarge] = useState(session.bargeIn)
+  const [direct, setDirect] = useState(session.outputMode === 'direct')
   const canSetSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
   const connected = wsStatus === 'connected'
 
@@ -121,6 +122,20 @@ export function ControlsBar() {
           <span className="text-[10px] text-muted-foreground">{session.audioDiagnostics()}</span>
         </span>
       )}
+
+      <label
+        className="flex items-center gap-2"
+        title="ON (recommended on desktop): render audio straight to the speakers — clean playback, but the browser echo canceller loses its reference, so with Barge-in ON the assistant may hear itself. OFF: AEC-safe element routing, which Chromium time-stretches at stream start."
+      >
+        <Label>Direct output</Label>
+        <Switch
+          checked={direct}
+          onCheckedChange={(on) => {
+            setDirect(on)
+            session.setOutputMode(on ? 'direct' : 'element')
+          }}
+        />
+      </label>
 
       <label className="flex items-center gap-2" title="ON: talk over the assistant (full duplex). OFF: mic gated while the assistant speaks — required on iPhone, whose echo cancellation lets the assistant hear itself.">
         <Label>Barge-in</Label>

@@ -15,6 +15,7 @@ import { useStore } from '@/store'
 
 export const LS = {
   lastAudio: 'rvp.lastAudio',
+  out: 'rvp.out',
   url: 'rvp.url',
   model: 'rvp.model',
   key: 'rvp.key',
@@ -45,6 +46,11 @@ class SessionController {
   private wavEl: HTMLAudioElement | null = null
   private latencyShown = false
   bargeIn = localStorage.getItem(LS.barge) === null ? !IS_IOS : localStorage.getItem(LS.barge) === '1'
+  // Output route: 'direct' renders cleanly but gives the echo canceller no
+  // reference; 'element' is AEC-safe but Chromium stretches stream starts.
+  // Default: direct on desktop (quality), element on iOS (AEC is critical).
+  outputMode: 'direct' | 'element' =
+    (localStorage.getItem(LS.out) as 'direct' | 'element' | null) ?? (IS_IOS ? 'element' : 'direct')
 
   private get store() {
     return useStore.getState()
@@ -66,7 +72,10 @@ class SessionController {
         this.playEl.srcObject = dest.stream
         this.playEl.play().catch(() => this.updateAudioState())
       }
-      this.playback = new PlaybackEngine(browserPlaybackContext(this.playCtx, dest))
+      const ctx = this.playCtx
+      this.playback = new PlaybackEngine(
+        browserPlaybackContext(ctx, () => (this.outputMode === 'direct' ? ctx.destination : dest)),
+      )
       this.playCtx.onstatechange = () => this.updateAudioState()
       this.applySink()
     }
@@ -102,9 +111,16 @@ class SessionController {
     }
   }
 
+  setOutputMode(mode: 'direct' | 'element'): void {
+    this.outputMode = mode
+    localStorage.setItem(LS.out, mode)
+    this.updateAudioState()
+  }
+
   private updateAudioState(): void {
     const st = this.playCtx?.state ?? 'none'
-    const ok = st === 'running' && !!this.playEl?.srcObject && !this.playEl.paused
+    const elOk = this.outputMode === 'direct' || (!!this.playEl?.srcObject && !this.playEl.paused)
+    const ok = st === 'running' && elOk
     this.store.setAudioState(ok ? 'running' : st === 'none' ? 'no audio ctx' : st !== 'running' ? st : 'output paused')
   }
 
@@ -305,7 +321,8 @@ class SessionController {
 
   /** Output-chain facts for the diagnostics row. */
   audioDiagnostics(): string {
-    return this.playCtx ? `ctx ${this.playCtx.sampleRate} Hz, ${this.playCtx.state}` : 'no ctx'
+    const base = this.playCtx ? `ctx ${this.playCtx.sampleRate} Hz, ${this.playCtx.state}` : 'no ctx'
+    return `${base}, out=${this.outputMode}`
   }
 
   /* ---------------- server events ---------------- */
