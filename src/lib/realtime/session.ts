@@ -14,6 +14,7 @@ import { useStore } from '@/store'
 
 export const LS = {
   out: 'rvp.out',
+  voice: 'rvp.voice',
   url: 'rvp.url',
   model: 'rvp.model',
   key: 'rvp.key',
@@ -148,7 +149,10 @@ class SessionController {
       this.store.setWsStatus('error')
       return
     }
-    this.ws.onopen = () => this.store.setWsStatus('connected')
+    this.ws.onopen = () => {
+      this.store.setWsStatus('connected')
+      this.sendVoice()
+    }
     this.ws.onclose = (e) => {
       this.store.setWsStatus(e.code === 1000 ? 'disconnected' : 'error')
       this.store.logEvent('in', 'ws.close', { code: e.code, reason: e.reason || '(auth failures close before open)' })
@@ -188,6 +192,21 @@ class SessionController {
       type,
       type === 'input_audio_buffer.append' ? { type, audio: `<${(ev.audio as string).length} b64 chars>` } : ev,
     )
+  }
+
+  /** Announce the selected voice (provider/preset) to the gateway. The
+   * registry lives server-side; an unknown name falls back and the
+   * session.updated echo shows what was actually applied. */
+  sendVoice(): void {
+    const voice = localStorage.getItem(LS.voice) ?? ''
+    if (!voice) return
+    this.send({ type: 'session.update', session: { audio: { output: { voice } } } })
+  }
+
+  setVoice(voice: string): void {
+    if (voice) localStorage.setItem(LS.voice, voice)
+    else localStorage.removeItem(LS.voice)
+    this.sendVoice()
   }
 
   /* ---------------- mic ---------------- */

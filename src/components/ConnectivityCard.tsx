@@ -14,6 +14,16 @@ import { useStore } from '@/store'
 import { cn } from '@/lib/utils'
 
 const MODELS = ['gemma-4-26b', 'gemma-4-e4b', 'gpt-realtime-mini']
+// provider/preset names resolved by the gateway's TTS registry; the
+// sentinel keeps the gateway's default engine untouched.
+const DEFAULT_VOICE = '__default__'
+const VOICES = [
+  ['vibe/en-Emma_woman', 'Vibe · Emma'],
+  ['vibe/en-Carter_man', 'Vibe · Carter'],
+  ['vibe/en-Grace_woman', 'Vibe · Grace'],
+  ['vibe/en-Davis_man', 'Vibe · Davis'],
+  ['kokoro/af_heart', 'Kokoro · Heart (slower start)'],
+] as const
 
 export function ConnectivityCard() {
   const wsStatus = useStore((s) => s.wsStatus)
@@ -22,6 +32,7 @@ export function ConnectivityCard() {
   const [url, setUrl] = useState(localStorage.getItem(LS.url) ?? DEFAULT_URL)
   const [key, setKey] = useState(localStorage.getItem(LS.key) ?? '')
   const [model, setModel] = useState(localStorage.getItem(LS.model) ?? 'gemma-4-26b')
+  const [voice, setVoice] = useState(localStorage.getItem(LS.voice) || DEFAULT_VOICE)
 
   // connected → tuck away; drop/error → bring it back
   useEffect(() => {
@@ -80,6 +91,25 @@ export function ConnectivityCard() {
             }}
           />
           <div className="flex gap-2">
+            <Select
+              value={voice}
+              onValueChange={(v) => {
+                setVoice(v)
+                session.setVoice(v === DEFAULT_VOICE ? '' : v)
+              }}
+            >
+              <SelectTrigger className="flex-1" title="TTS voice (gateway registry; applies live mid-session)">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={DEFAULT_VOICE}>Default voice</SelectItem>
+                {VOICES.map(([v, label]) => (
+                  <SelectItem key={v} value={v}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Select
               value={model}
               onValueChange={(v) => {
