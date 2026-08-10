@@ -22,7 +22,9 @@ const VOICES = [
   ['vibe/en-Carter_man', 'Vibe · Carter'],
   ['vibe/en-Grace_woman', 'Vibe · Grace'],
   ['vibe/en-Davis_man', 'Vibe · Davis'],
-  ['kokoro/af_heart', 'Kokoro · Heart (slower start)'],
+  ['vibe7b/en-Alice_woman', 'Vibe-7B · Alice (slow, experimental)'],
+  ['vibe7b/en-Carter_man', 'Vibe-7B · Carter (slow, experimental)'],
+  ['kokoro/af_heart', 'Kokoro · Heart'],
 ] as const
 
 export function ConnectivityCard() {

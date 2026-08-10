@@ -3,10 +3,23 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_EVENTS, eventsToJsonl, useStore } from './store'
 
 beforeEach(() => {
-  useStore.setState({ events: [], turns: [] })
+  useStore.setState({ events: [], turns: [], verbose: true })
 })
 
 describe('event console', () => {
+  it('drops per-chunk events entirely when verbose is off (the default)', () => {
+    useStore.setState({ verbose: false })
+    const s = useStore.getState()
+    s.logEvent('out', 'input_audio_buffer.append', {})
+    s.logEvent('in', 'response.output_audio.delta', {})
+    s.logEvent('in', 'response.output_audio_transcript.delta', {})
+    s.logEvent('in', 'conversation.item.input_audio_transcription.delta', {})
+    s.logEvent('in', 'response.done', {})
+    const events = useStore.getState().events
+    expect(events).toHaveLength(1)
+    expect(events[0].type).toBe('response.done')
+  })
+
   it('aggregates consecutive audio deltas ×N onto the latest row', () => {
     const s = useStore.getState()
     s.logEvent('in', 'response.output_audio.delta', {})

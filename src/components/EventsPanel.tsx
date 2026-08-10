@@ -63,6 +63,8 @@ export function EventsPanel() {
   const events = useStore((s) => s.events)
   const paused = useStore((s) => s.paused)
   const setPaused = useStore((s) => s.setPaused)
+  const verbose = useStore((s) => s.verbose)
+  const setVerbose = useStore((s) => s.setVerbose)
   const clearEvents = useStore((s) => s.clearEvents)
   const [filter, setFilter] = useState('')
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -99,6 +101,15 @@ export function EventsPanel() {
           placeholder="filter…"
           className="h-7 w-32 rounded-lg border border-input bg-background px-2 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-ring"
         />
+        <Button
+          variant={verbose ? 'secondary' : 'ghost'}
+          size="sm"
+          className={cn(verbose && 'text-accent')}
+          onClick={() => setVerbose(!verbose)}
+          title="Show per-chunk events (audio/transcript deltas, buffer appends) — repaints on every chunk"
+        >
+          Deltas
+        </Button>
         <Button variant={paused ? 'secondary' : 'ghost'} size="sm" className={cn(paused && 'text-accent')} onClick={() => setPaused(!paused)}>
           {paused ? 'Resume' : 'Pause'}
         </Button>

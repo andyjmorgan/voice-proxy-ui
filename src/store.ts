@@ -43,6 +43,18 @@ export type WsStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
 const AGGREGATE = new Set(['response.output_audio.delta', 'response.audio.delta', 'input_audio_buffer.append'])
 
+// Per-chunk firehose: one event per ~100ms mic frame / audio chunk / token.
+// Hidden unless the Deltas toggle is on — each one is a store write, and the
+// resulting console repaints were starving audio playout on slower machines.
+const CHATTY = new Set([
+  ...AGGREGATE,
+  'response.output_audio_transcript.delta',
+  'response.audio_transcript.delta',
+  'conversation.item.input_audio_transcription.delta',
+])
+
+const VERBOSE_KEY = 'rvp-verbose-events'
+
 interface State {
   wsStatus: WsStatus
   speech: boolean
@@ -53,6 +65,7 @@ interface State {
   audioState: string
   events: ConsoleEvent[]
   paused: boolean
+  verbose: boolean
   turns: Turn[]
 
   setWsStatus(s: WsStatus): void
@@ -63,6 +76,7 @@ interface State {
   setLatency(ms: number): void
   setAudioState(s: string): void
   setPaused(p: boolean): void
+  setVerbose(v: boolean): void
   logEvent(dir: Dir, type: string, payload: unknown): void
   clearEvents(): void
   clearTurns(): void
@@ -84,6 +98,7 @@ export const useStore = create<State>((set, get) => ({
   audioState: 'no audio ctx',
   events: [],
   paused: false,
+  verbose: typeof localStorage !== 'undefined' && localStorage.getItem(VERBOSE_KEY) === '1',
   turns: [],
 
   setWsStatus: (wsStatus) => set({ wsStatus }),
@@ -94,9 +109,18 @@ export const useStore = create<State>((set, get) => ({
   setLatency: (latencyMs) => set({ latencyMs }),
   setAudioState: (audioState) => set({ audioState }),
   setPaused: (paused) => set({ paused }),
+  setVerbose: (verbose) => {
+    try {
+      localStorage.setItem(VERBOSE_KEY, verbose ? '1' : '0')
+    } catch {
+      // private mode etc. — the toggle still works for this session
+    }
+    set({ verbose })
+  },
 
   logEvent: (dir, type, payload) => {
-    const { events } = get()
+    const { events, verbose } = get()
+    if (!verbose && CHATTY.has(type)) return
     const last = events[events.length - 1]
     if (AGGREGATE.has(type) && last && last.type === type && last.dir === dir) {
       const updated = { ...last, count: last.count + 1, ts: Date.now() }
