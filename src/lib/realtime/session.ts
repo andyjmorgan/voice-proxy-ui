@@ -10,6 +10,7 @@
 import { CaptureEngine } from '@/lib/audio/capture'
 import { PlaybackEngine, browserPlaybackContext } from '@/lib/audio/playback'
 import { WIRE_RATE, base64ToBytes, bytesToBase64, pcm16ToFloat } from '@/lib/audio/pcm'
+import { pcm16ToWav } from '@/lib/audio/wav'
 import { useStore } from '@/store'
 
 export const LS = {
@@ -267,6 +268,33 @@ class SessionController {
     const engine = this.ensurePlayback()
     void this.unlockAudio()
     engine.playImmediate(pcm16ToFloat(base64ToBytes(b64)))
+  }
+
+  /** Replay via a plain <audio src=wav> — NO WebAudio, NO MediaStream.
+   * A/B against replayLast(): if this sounds right and the engine replay
+   * is slow, the WebAudio→MediaStream output chain is the culprit. */
+  replayLastAsWav(): void {
+    const b64 = localStorage.getItem(LS.lastAudio)
+    if (!b64) return
+    const url = URL.createObjectURL(pcm16ToWav(base64ToBytes(b64)))
+    const el = new Audio(url)
+    el.onended = () => URL.revokeObjectURL(url)
+    void el.play()
+  }
+
+  downloadLastAsWav(): void {
+    const b64 = localStorage.getItem(LS.lastAudio)
+    if (!b64) return
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(pcm16ToWav(base64ToBytes(b64)))
+    a.download = 'last-reply.wav'
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  /** Output-chain facts for the diagnostics row. */
+  audioDiagnostics(): string {
+    return this.playCtx ? `ctx ${this.playCtx.sampleRate} Hz, ${this.playCtx.state}` : 'no ctx'
   }
 
   /* ---------------- server events ---------------- */

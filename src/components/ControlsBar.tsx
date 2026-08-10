@@ -3,7 +3,7 @@
  * barge-in toggle, device pickers.
  */
 import { useEffect, useState } from 'react'
-import { Mic, Play, Square } from 'lucide-react'
+import { Download, FileAudio, Mic, Play, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -90,15 +90,36 @@ export function ControlsBar() {
       </span>
 
       {lastAudioS !== null && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => session.replayLast()}
-          title="Replay the last reply as one gapless buffer — if THIS also sounds slow, the audio bytes are warped upstream; if it sounds clean, chunk pacing is the problem"
-        >
-          <Play />
-          Replay last reply ({lastAudioS.toFixed(1)}s)
-        </Button>
+        <span className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => session.replayLast()}
+            title="Replay through the WebAudio engine (same path as live audio)"
+          >
+            <Play />
+            Engine ({lastAudioS.toFixed(1)}s)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => session.replayLastAsWav()}
+            title="Replay as a plain WAV through a bare <audio> element — no WebAudio, no MediaStream. If this sounds right and Engine sounds slow, the WebAudio output chain is the culprit."
+          >
+            <FileAudio />
+            WAV
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => session.downloadLastAsWav()}
+            title="Download last reply as WAV"
+            aria-label="Download last reply as WAV"
+          >
+            <Download />
+          </Button>
+          <span className="text-[10px] text-muted-foreground">{session.audioDiagnostics()}</span>
+        </span>
       )}
 
       <label className="flex items-center gap-2" title="ON: talk over the assistant (full duplex). OFF: mic gated while the assistant speaks — required on iPhone, whose echo cancellation lets the assistant hear itself.">
