@@ -3,7 +3,7 @@
  * barge-in toggle, device pickers.
  */
 import { useEffect, useState } from 'react'
-import { Download, FileAudio, Mic, Play, Square } from 'lucide-react'
+import { Mic, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -37,7 +37,7 @@ function useDevices() {
 }
 
 export function ControlsBar() {
-  const { wsStatus, micOn, micLevel, speech, gated, latencyMs, lastAudioS } = useStore()
+  const { wsStatus, micOn, micLevel, speech, gated, latencyMs } = useStore()
   const { mics, spks } = useDevices()
   const [barge, setBarge] = useState(session.bargeIn)
   const [direct, setDirect] = useState(session.outputMode === 'direct')
@@ -89,39 +89,6 @@ export function ControlsBar() {
       <span className="text-xs text-muted-foreground">
         speech→audio <b className="font-semibold text-accent">{latencyMs === null ? '–' : `${latencyMs} ms`}</b>
       </span>
-
-      {lastAudioS !== null && (
-        <span className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => session.replayLast()}
-            title="Replay through the WebAudio engine (same path as live audio)"
-          >
-            <Play />
-            Engine ({lastAudioS.toFixed(1)}s)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => session.replayLastAsWav()}
-            title="Replay as a plain WAV through a bare <audio> element — no WebAudio, no MediaStream. If this sounds right and Engine sounds slow, the WebAudio output chain is the culprit."
-          >
-            <FileAudio />
-            WAV
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => session.downloadLastAsWav()}
-            title="Download last reply as WAV"
-            aria-label="Download last reply as WAV"
-          >
-            <Download />
-          </Button>
-          <span className="text-[10px] text-muted-foreground">{session.audioDiagnostics()}</span>
-        </span>
-      )}
 
       <label
         className="flex items-center gap-2"

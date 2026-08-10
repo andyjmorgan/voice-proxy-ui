@@ -36,7 +36,7 @@ export default function App() {
 
   useEffect(() => {
     if (audioRef.current) session.attachAudioElement(audioRef.current)
-    session.restoreLastAudio()
+    localStorage.removeItem('rvp.lastAudio') // diagnostic-era blob, reclaim the quota
     // Any gesture revives a suspended context (iOS re-suspends liberally)
     const revive = () => void session.unlockAudio()
     document.addEventListener('pointerdown', revive, { passive: true })
