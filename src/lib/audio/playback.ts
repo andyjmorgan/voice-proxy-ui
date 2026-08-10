@@ -98,6 +98,14 @@ export class PlaybackEngine {
     }
   }
 
+  /** Replay a complete PCM clip immediately through the same output path
+   * (single gapless buffer — bypasses chunk scheduling entirely, which is
+   * exactly what makes it a pacing-vs-bytes diagnostic). */
+  playImmediate(samples: Float32Array): void {
+    this.flush()
+    this.scheduleSamples(samples)
+  }
+
   /** Barge-in: stop everything now and reset the timeline. */
   flush(): void {
     this.dropPending()

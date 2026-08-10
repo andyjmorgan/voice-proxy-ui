@@ -3,7 +3,7 @@
  * barge-in toggle, device pickers.
  */
 import { useEffect, useState } from 'react'
-import { Mic, Square } from 'lucide-react'
+import { Mic, Play, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -37,7 +37,7 @@ function useDevices() {
 }
 
 export function ControlsBar() {
-  const { wsStatus, micOn, micLevel, speech, gated, latencyMs } = useStore()
+  const { wsStatus, micOn, micLevel, speech, gated, latencyMs, lastAudioS } = useStore()
   const { mics, spks } = useDevices()
   const [barge, setBarge] = useState(session.bargeIn)
   const canSetSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
@@ -88,6 +88,18 @@ export function ControlsBar() {
       <span className="text-xs text-muted-foreground">
         speech→audio <b className="font-semibold text-accent">{latencyMs === null ? '–' : `${latencyMs} ms`}</b>
       </span>
+
+      {lastAudioS !== null && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => session.replayLast()}
+          title="Replay the last reply as one gapless buffer — if THIS also sounds slow, the audio bytes are warped upstream; if it sounds clean, chunk pacing is the problem"
+        >
+          <Play />
+          Replay last reply ({lastAudioS.toFixed(1)}s)
+        </Button>
+      )}
 
       <label className="flex items-center gap-2" title="ON: talk over the assistant (full duplex). OFF: mic gated while the assistant speaks — required on iPhone, whose echo cancellation lets the assistant hear itself.">
         <Label>Barge-in</Label>

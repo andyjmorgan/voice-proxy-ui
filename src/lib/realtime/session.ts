@@ -9,10 +9,11 @@
 
 import { CaptureEngine } from '@/lib/audio/capture'
 import { PlaybackEngine, browserPlaybackContext } from '@/lib/audio/playback'
-import { bytesToBase64 } from '@/lib/audio/pcm'
+import { WIRE_RATE, base64ToBytes, bytesToBase64, pcm16ToFloat } from '@/lib/audio/pcm'
 import { useStore } from '@/store'
 
 export const LS = {
+  lastAudio: 'rvp.lastAudio',
   url: 'rvp.url',
   model: 'rvp.model',
   key: 'rvp.key',
@@ -39,6 +40,7 @@ class SessionController {
   private currentResponseKey = 'r_boot'
   private speechStoppedAt = 0
   private responseCreateAt = 0
+  private responsePcm: Uint8Array[] = []
   private latencyShown = false
   bargeIn = localStorage.getItem(LS.barge) === null ? !IS_IOS : localStorage.getItem(LS.barge) === '1'
 
@@ -227,6 +229,46 @@ class SessionController {
     this.send({ type: 'response.create' })
   }
 
+  /* ---------------- last-response capture / replay ---------------- */
+
+  /** Persist the response's raw PCM so it can be replayed as one gapless
+   * buffer — a pacing-vs-bytes diagnostic (and survives reload). */
+  private saveLastResponseAudio(): void {
+    if (this.responsePcm.length === 0) return
+    let total = 0
+    for (const c of this.responsePcm) total += c.length
+    const all = new Uint8Array(total)
+    let off = 0
+    for (const c of this.responsePcm) {
+      all.set(c, off)
+      off += c.length
+    }
+    this.responsePcm = []
+    try {
+      localStorage.setItem(LS.lastAudio, bytesToBase64(all))
+    } catch {
+      localStorage.removeItem(LS.lastAudio) // quota: better absent than stale
+    }
+    useStore.getState().setLastAudioS(total / 2 / WIRE_RATE)
+  }
+
+  /** Duration (s) of the stored last response, if any. */
+  restoreLastAudio(): void {
+    const b64 = localStorage.getItem(LS.lastAudio)
+    if (b64) useStore.getState().setLastAudioS(b64.length * 0.75 / 2 / WIRE_RATE)
+  }
+
+  /** Replay the stored last response as ONE contiguous buffer through the
+   * same AEC output path. Clean replay = bytes fine, pacing broken;
+   * warped replay = bytes warped upstream. */
+  replayLast(): void {
+    const b64 = localStorage.getItem(LS.lastAudio)
+    if (!b64) return
+    const engine = this.ensurePlayback()
+    void this.unlockAudio()
+    engine.playImmediate(pcm16ToFloat(base64ToBytes(b64)))
+  }
+
   /* ---------------- server events ---------------- */
 
   private handleServerEvent(ev: ServerEvent): void {
@@ -315,7 +357,10 @@ class SessionController {
       case 'response.output_audio.delta':
       case 'response.audio.delta': {
         const engine = this.ensurePlayback()
-        if (ev.delta) engine.pushDelta(ev.delta as string)
+        if (ev.delta) {
+          engine.pushDelta(ev.delta as string)
+          this.responsePcm.push(base64ToBytes(ev.delta as string))
+        }
         if (!this.latencyShown) {
           const t0 = this.speechStoppedAt || this.responseCreateAt
           if (t0) {
@@ -335,6 +380,7 @@ class SessionController {
       case 'response.audio.done':
       case 'response.done':
         this.playback?.endOfResponse()
+        this.saveLastResponseAudio()
         break
       case 'error': {
         const err = (ev.error ?? {}) as { message?: string }

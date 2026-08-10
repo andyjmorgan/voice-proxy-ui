@@ -51,6 +51,7 @@ interface State {
   micLevel: number
   latencyMs: number | null
   audioState: string
+  lastAudioS: number | null
   events: ConsoleEvent[]
   paused: boolean
   turns: Turn[]
@@ -62,6 +63,7 @@ interface State {
   setMicLevel(l: number): void
   setLatency(ms: number): void
   setAudioState(s: string): void
+  setLastAudioS(s: number | null): void
   setPaused(p: boolean): void
   logEvent(dir: Dir, type: string, payload: unknown): void
   clearEvents(): void
@@ -82,6 +84,7 @@ export const useStore = create<State>((set, get) => ({
   micLevel: 0,
   latencyMs: null,
   audioState: 'no audio ctx',
+  lastAudioS: null,
   events: [],
   paused: false,
   turns: [],
@@ -93,6 +96,7 @@ export const useStore = create<State>((set, get) => ({
   setMicLevel: (micLevel) => set({ micLevel }),
   setLatency: (latencyMs) => set({ latencyMs }),
   setAudioState: (audioState) => set({ audioState }),
+  setLastAudioS: (lastAudioS) => set({ lastAudioS }),
   setPaused: (paused) => set({ paused }),
 
   logEvent: (dir, type, payload) => {
