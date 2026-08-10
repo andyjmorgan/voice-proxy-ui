@@ -22,7 +22,7 @@
  * scheduling logic with a fake clock.
  */
 
-import { WIRE_RATE, base64ToBytes, pcm16ToFloat, resampleLinear } from './pcm'
+import { WIRE_RATE, base64ToBytes, pcm16ToFloat } from './pcm'
 
 export const PREBUFFER_S = 0.2
 export const MAX_WAIT_S = 0.35
@@ -172,10 +172,11 @@ export class PlaybackEngine {
   }
 
   private scheduleSamples(samples: Float32Array): void {
-    const rate = this.ctx.sampleRate
-    const out = rate === WIRE_RATE ? samples : resampleLinear(samples, WIRE_RATE, rate)
-    const buf = this.ctx.createBuffer(1, out.length, rate)
-    buf.getChannelData(0).set(out)
+    // Buffers are created at the WIRE rate and the AudioBufferSourceNode
+    // resamples internally (proper filtering). The previous hand-rolled
+    // linear resample to ctx.sampleRate aliased high frequencies — "tinny".
+    const buf = this.ctx.createBuffer(1, samples.length, WIRE_RATE)
+    buf.getChannelData(0).set(samples)
     const startAt = Math.max(this.ctx.currentTime + SCHEDULE_FLOOR_S, this.nextAt)
     const handle = this.ctx.schedule(buf, startAt, () => {
       this.active.delete(handle)
@@ -186,7 +187,7 @@ export class PlaybackEngine {
       }
     })
     this.active.add(handle)
-    this.nextAt = startAt + out.length / rate
+    this.nextAt = startAt + samples.length / WIRE_RATE
   }
 }
 
