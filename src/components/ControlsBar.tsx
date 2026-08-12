@@ -1,13 +1,14 @@
 /**
  * Mic controls: start/stop, level meter, speech/gate flags, latency,
- * barge-in toggle, device pickers.
+ * device pickers. Direct-output and barge-in overrides are retained below
+ * as commented-out diagnostics so they can be restored if needed.
  */
 import { useEffect, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
+// import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { IS_IOS, LS, session } from '@/lib/realtime/session'
 import { useStore } from '@/store'
@@ -39,8 +40,9 @@ function useDevices() {
 export function ControlsBar() {
   const { wsStatus, micOn, micLevel, speech, gated, latencyMs } = useStore()
   const { mics, spks } = useDevices()
-  const [barge, setBarge] = useState(session.bargeIn)
-  const [direct, setDirect] = useState(session.outputMode === 'direct')
+  // Diagnostic overrides hidden after the latest audio changes stabilized.
+  // const [barge, setBarge] = useState(session.bargeIn)
+  // const [direct, setDirect] = useState(session.outputMode === 'direct')
   const canSetSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
   const connected = wsStatus === 'connected'
 
@@ -90,6 +92,8 @@ export function ControlsBar() {
         speech→audio <b className="font-semibold text-accent">{latencyMs === null ? '–' : `${latencyMs} ms`}</b>
       </span>
 
+      {/* Audio diagnostic overrides. Uncomment these controls and the state/imports
+          above if platform-default playback or mic gating needs investigation again.
       <label
         className="flex items-center gap-2"
         title="ON (recommended on desktop): render audio straight to the speakers — clean playback, but the browser echo canceller loses its reference, so with Barge-in ON the assistant may hear itself. OFF: AEC-safe element routing, which Chromium time-stretches at stream start."
@@ -114,6 +118,7 @@ export function ControlsBar() {
           }}
         />
       </label>
+      */}
 
       <label className="flex items-center gap-2 max-sm:w-full">
         <Label>Microphone</Label>
