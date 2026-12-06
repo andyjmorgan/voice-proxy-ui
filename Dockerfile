@@ -1,7 +1,7 @@
-# Voice Proxy Tester — React + Tailwind (DonkeyWork design system).
+# Voice (andrewmorgan.ai) — realtime voice gateway tester, React + Tailwind (am.ai design system).
 # Build/push:
-#   docker build -t 192.168.0.140:5555/voiceproxy-tester/web:latest . && \
-#     docker push 192.168.0.140:5555/voiceproxy-tester/web:latest
+#   docker build -t 192.168.0.140:5555/voiceproxy-tester/web:<tag> . && \
+#     docker push 192.168.0.140:5555/voiceproxy-tester/web:<tag>
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

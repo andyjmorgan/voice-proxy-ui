@@ -27,7 +27,12 @@ export const LS = {
   turn: 'rvp.turn',
 }
 
-export const DEFAULT_URL = 'wss://realtime.donkeywork.dev'
+export const DEFAULT_URL = 'wss://realtime.andrewmorgan.ai'
+// realtime.donkeywork.dev is retired: drop a saved URL on that host so the
+// page falls back to the andrewmorgan.ai gateway.
+if (typeof localStorage !== 'undefined' && /donkeywork\.dev/i.test(localStorage.getItem(LS.url) ?? '')) {
+  localStorage.removeItem(LS.url)
+}
 export const IS_IOS =
   typeof navigator !== 'undefined' &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) ||

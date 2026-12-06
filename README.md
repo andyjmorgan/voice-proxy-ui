@@ -1,22 +1,22 @@
 # voice-proxy-ui
 
-Browser tester for the Realtime Voice Gateway — live at
-**https://test-voiceproxy.donkeywork.dev**.
+Voice, the andrewmorgan.ai browser tester for the Realtime Voice Gateway — live at
+**https://voice.andrewmorgan.ai**.
 
-A React + TypeScript + Vite + Tailwind app on the DonkeyWork design system
-(semantic tokens, Radix primitives, light/dark): talk to the gateway with the
+A React + TypeScript + Vite + Tailwind app on the andrewmorgan.ai design system
+(Sage accent, IBM Plex, the am.ai mark, Radix primitives, light/dark, dark by default): talk to the gateway with the
 mic, hear replies, switch voices live, and watch the raw server event stream +
 transcripts side by side. Built for protocol debugging. The original flat-file
 tester is preserved at `legacy-web/` for reference.
 
 ## Connecting
 
-- Gateway: `wss://realtime.donkeywork.dev/v1/realtime`
+- Gateway: `wss://realtime.andrewmorgan.ai/v1/realtime`
   (`?model=gemma-4-26b` routes to the pipeline backend;
   `gpt-realtime-mini` is the OpenAI passthrough).
 - Auth: browsers can't set WS headers, so the page uses the OpenAI subprotocol
   convention — `["realtime", "openai-insecure-api-key.<key>"]`. Key lives in
-  the DonkeyWork Vault as `realtime-proxy`. **Never bake the key into this
+  the Bifrost keyring as `realtime-proxy`. **Never bake the key into this
   page** — it's user-entered, localStorage only.
 - Provider and voice pickers read `GET /v1/audio/voices` from the gateway.
   Gemma pipeline sessions offer Vibe, Kokoro, OpenAI speech and Pocket. The
@@ -99,19 +99,21 @@ npm run build    # tsc + production bundle
 
 ## Deploying
 
-Serving is GitOps'd in the lab repo (`DonkeyWork-Lab`), manifests at
-`clusters/attic/applications/voiceproxy-tester/` (attic cluster, ns
-`voiceproxy-tester`, cloudflared hostname `test-voiceproxy.donkeywork.dev`).
+Serving is GitOps'd in the lab repo, manifests at
+`clusters/office/applications/voiceproxy-tester/` (office cluster, ns
+`voiceproxy-tester`, cloudflared hostname `voice.andrewmorgan.ai`).
 The nginx config serves `index.html` with `no-cache` (Cloudflare's edge once
 pinned users to stale bundles) and hashed assets as immutable.
 
 From this repo:
 
 ```sh
-docker build -t 192.168.0.140:5555/voiceproxy-tester/web:pocket3-full-20260914 .
-docker push 192.168.0.140:5555/voiceproxy-tester/web:pocket3-full-20260914
-kubectl --context=attic apply -f /mnt/lab/k3s/clusters/attic/applications/voiceproxy-tester/deployment.yaml
-kubectl --context=attic -n voiceproxy-tester rollout status deploy/voiceproxy-tester
+TAG=live-$(date +%Y%m%d)a
+docker build -t 192.168.0.140:5555/voiceproxy-tester/web:$TAG .
+docker push 192.168.0.140:5555/voiceproxy-tester/web:$TAG
+# pin $TAG in clusters/office/applications/voiceproxy-tester/deployment.yaml, then:
+kubectl --context=office apply -f /mnt/lab/k3s/clusters/office/applications/voiceproxy-tester/deployment.yaml
+kubectl --context=office -n voiceproxy-tester rollout status deploy/voiceproxy-tester
 ```
 
 Design note: Obsidian → `Personal/Projects/Realtime Voice Gateway/Notes/Design - Browser Tester (test-voiceproxy)`.

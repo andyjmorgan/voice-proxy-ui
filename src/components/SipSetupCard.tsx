@@ -30,7 +30,7 @@ export function SipSetupCard() {
             <dt className="text-muted-foreground">Encryption</dt><dd>SRTP · mandatory</dd>
             <dt className="text-muted-foreground">Dial</dt><dd className="font-mono">700</dd>
           </dl>
-          <p className="text-xs text-muted-foreground">Password: use the <code>voice-sip-linphone</code> credential in DonkeyWork Vault. The QR code contains no password.</p>
+          <p className="text-xs text-muted-foreground">Password: use the <code>voice-sip-linphone</code> credential in Bifrost. The QR code contains no password.</p>
           <p className="text-xs text-muted-foreground">The profile configures the first SIP account and encryption settings. Use it on a fresh setup; if you already have accounts, enter the details manually. After import, enter the SIP password in account settings.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(profile).then(() => toast.success('Setup URL copied')).catch(() => toast.error('Could not copy URL')) }}><Copy className="mr-2 size-4" />Copy setup URL</Button>
