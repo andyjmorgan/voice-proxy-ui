@@ -1,27 +1,36 @@
 # voice-proxy-ui
 
-Browser tester for the Realtime Voice Gateway — live at
-**https://test-voiceproxy.donkeywork.dev**.
+Voice, the andrewmorgan.ai browser tester for the Realtime Voice Gateway — live at
+**https://voice.andrewmorgan.ai**.
 
-A React + TypeScript + Vite + Tailwind app on the DonkeyWork design system
-(semantic tokens, Radix primitives, light/dark): talk to the gateway with the
+A React + TypeScript + Vite + Tailwind app on the andrewmorgan.ai design system
+(Sage accent, IBM Plex, the am.ai mark, Radix primitives, light/dark, dark by default): talk to the gateway with the
 mic, hear replies, switch voices live, and watch the raw server event stream +
 transcripts side by side. Built for protocol debugging. The original flat-file
 tester is preserved at `legacy-web/` for reference.
 
 ## Connecting
 
-- Gateway: `wss://realtime.donkeywork.dev/v1/realtime` (`?model=gemma-4-26b` /
-  `gemma-4-e4b` route to the pipeline backend; `gpt-realtime-mini` is the
-  OpenAI passthrough).
+- Gateway: `wss://realtime.andrewmorgan.ai/v1/realtime`
+  (`?model=gemma-4-26b` routes to the pipeline backend;
+  `gpt-realtime-mini` is the OpenAI passthrough).
 - Auth: browsers can't set WS headers, so the page uses the OpenAI subprotocol
   convention — `["realtime", "openai-insecure-api-key.<key>"]`. Key lives in
-  the DonkeyWork Vault as `realtime-proxy`. **Never bake the key into this
+  the Bifrost keyring as `realtime-proxy`. **Never bake the key into this
   page** — it's user-entered, localStorage only.
-- Voice picker: sends `session.update audio.output.voice` with
-  `provider/preset` names resolved by the gateway's TTS registry (vibe
-  presets, kokoro). Applies on connect and live mid-session; "Default voice"
-  leaves the gateway's engine untouched.
+- Provider and voice pickers read `GET /v1/audio/voices` from the gateway.
+  Gemma pipeline sessions offer Vibe, Kokoro, OpenAI speech and Pocket. The
+  voice list contains only that provider's supported presets. Fresh browser
+  settings default to Pocket/Jane; compatible saved choices are preserved.
+- Pipeline selections use `audio.output.voice: "provider/preset"` and apply
+  to the next generation. Pocket streams 24 kHz PCM from office CPUs and
+  offers 26 preset voices with the English model. Vibe runs on the Spark.
+- GPT Realtime Mini offers only its ten native OpenAI voices. The client
+  sends bare voice names and requires disconnecting before changing voice.
+  VoiceChat has no provider or voice selector.
+- The conversation model and connection settings are locked while connected.
+  Changing the conversation model resets incompatible voice choices.
+
 
 ## Architecture
 
@@ -90,18 +99,34 @@ npm run build    # tsc + production bundle
 
 ## Deploying
 
-Serving is GitOps'd in the lab repo (`DonkeyWork-Lab`), manifests at
-`clusters/attic/applications/voiceproxy-tester/` (attic cluster, ns
-`voiceproxy-tester`, cloudflared hostname `test-voiceproxy.donkeywork.dev`).
+Serving is GitOps'd in the lab repo, manifests at
+`clusters/office/applications/voiceproxy-tester/` (office cluster, ns
+`voiceproxy-tester`, cloudflared hostname `voice.andrewmorgan.ai`).
 The nginx config serves `index.html` with `no-cache` (Cloudflare's edge once
 pinned users to stale bundles) and hashed assets as immutable.
 
 From this repo:
 
 ```sh
-docker build -t 192.168.0.140:5555/voiceproxy-tester/web:latest .
-docker push 192.168.0.140:5555/voiceproxy-tester/web:latest
-kubectl --context=attic -n voiceproxy-tester rollout restart deploy/voiceproxy-tester
+TAG=live-$(date +%Y%m%d)a
+docker build -t 192.168.0.140:5555/voiceproxy-tester/web:$TAG .
+docker push 192.168.0.140:5555/voiceproxy-tester/web:$TAG
+# pin $TAG in clusters/office/applications/voiceproxy-tester/deployment.yaml, then:
+kubectl --context=office apply -f /mnt/lab/k3s/clusters/office/applications/voiceproxy-tester/deployment.yaml
+kubectl --context=office -n voiceproxy-tester rollout status deploy/voiceproxy-tester
 ```
 
 Design note: Obsidian → `Personal/Projects/Realtime Voice Gateway/Notes/Design - Browser Tester (test-voiceproxy)`.
+
+
+## Reference voices
+
+Pocket's voice list comes from the running service. “Refresh voices” picks up
+voices added in another browser. “Add reference voice” uploads a named WAV
+using the gateway API key and selects the returned voice automatically.
+The control is available only when the service advertises full-model support.
+Use a 1–30 second, 16-bit PCM WAV, mono or stereo, at 8–48 kHz (maximum 6 MiB).
+Reference embeddings are shared across all three office replicas.
+
+The full Pocket model is deployed. Reference uploads are enabled; the shared
+`custom-alba-reference` voice is a tested example made from generated audio.

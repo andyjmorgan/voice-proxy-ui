@@ -38,7 +38,7 @@ function EventRow({ e }: { e: ConsoleEvent }) {
         className="flex w-full items-baseline gap-2 overflow-hidden whitespace-nowrap text-left"
       >
         <span className="shrink-0 text-muted-foreground/70">{fmtTs(e.ts)}</span>
-        <span className={cn('w-3 shrink-0 text-center font-bold', e.dir === 'in' ? 'text-success' : 'text-accent')}>
+        <span className={cn('w-3 shrink-0 text-center font-semibold', e.dir === 'in' ? 'text-success' : 'text-accent')}>
           {e.dir === 'in' ? '←' : '→'}
         </span>
         <span className="truncate" style={{ color: `var(--fam-${familyOf(e.type)})` }}>

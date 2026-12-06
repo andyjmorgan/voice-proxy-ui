@@ -1,76 +1,90 @@
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* DonkeyWork semantic tokens — light, with .dark override (design-tokens.md) */
+/* andrewmorgan.ai brand tokens (andrewmorgan-ai-frontend skill, tokens.css), mapped
+   onto this app's shadcn-style names. Sage is the identity colour and stays rare;
+   status hues are desaturated. Light is warm off-white, dark is graphite. */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f5f7f4;
+  --foreground: #172033;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #172033;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #0891b2;
+  --popover-foreground: #172033;
+  --primary: #4f735d;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #475569;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #0891b2;
+  --primary-strong: #42634f;
+  --secondary: #eef2ee;
+  --secondary-foreground: #56635d;
+  --muted: #eef2ee;
+  --muted-foreground: #56635d;
+  --accent: #4f735d;
   --accent-foreground: #ffffff;
-  --accent-muted: rgba(8, 145, 178, 0.1);
-  --destructive: #dc2626;
+  --accent-muted: #e5ece7;
+  --destructive: #a94e52;
   --destructive-foreground: #ffffff;
-  --success: #059669;
-  --warning: #d97706;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --input: #e2e8f0;
-  --ring: #0891b2;
-  --radius: 0.75rem;
+  --success: #39755c;
+  --warning: #9a6b2f;
+  --info: #496f8f;
+  --plum: #7a5c85;
+  --border: #dce2dd;
+  --border-strong: #c3ccc5;
+  --input: #dce2dd;
+  --ring: #4f735d;
+  --radius: 0.5rem;
   /* event family colors (console) */
-  --fam-session: #7c3aed;
-  --fam-input: #0891b2;
-  --fam-conversation: #059669;
-  --fam-response: #2563eb;
-  --fam-audio: #64748b;
-  --fam-mcp: #d97706;
-  --fam-error: #dc2626;
-  --fam-other: #64748b;
+  --fam-session: var(--plum);
+  --fam-input: var(--info);
+  --fam-conversation: var(--success);
+  --fam-response: var(--accent);
+  --fam-audio: var(--muted-foreground);
+  --fam-mcp: var(--warning);
+  --fam-error: var(--destructive);
+  --fam-other: var(--muted-foreground);
+  color-scheme: light;
 }
 
 .dark {
-  --background: #0a0d12;
-  --foreground: #ffffff;
-  --card: #0f1318;
-  --card-foreground: #ffffff;
-  --popover: #151a21;
-  --popover-foreground: #ffffff;
-  --primary: #22d3ee;
-  --primary-foreground: #0a0d12;
-  --secondary: #151a21;
-  --secondary-foreground: #94a3b8;
-  --muted: #151a21;
-  --muted-foreground: #94a3b8;
-  --accent: #22d3ee;
-  --accent-foreground: #0a0d12;
-  --accent-muted: rgba(34, 211, 238, 0.15);
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --input: rgba(255, 255, 255, 0.08);
-  --ring: #22d3ee;
-  --fam-session: #a78bfa;
-  --fam-input: #22d3ee;
-  --fam-conversation: #34d399;
-  --fam-response: #60a5fa;
-  --fam-audio: #94a3b8;
-  --fam-mcp: #fbbf24;
-  --fam-error: #f87171;
-  --fam-other: #94a3b8;
+  --background: #0b0f13;
+  --foreground: #f2f5f1;
+  --card: #111821;
+  --card-foreground: #f2f5f1;
+  --popover: #182029;
+  --popover-foreground: #f2f5f1;
+  --primary: #76947d;
+  --primary-foreground: #111821;
+  --primary-strong: #86a18d;
+  --secondary: #182029;
+  --secondary-foreground: #aab4ae;
+  --muted: #182029;
+  --muted-foreground: #aab4ae;
+  --accent: #76947d;
+  --accent-foreground: #111821;
+  --accent-muted: #1e3026;
+  --destructive: #d6787c;
+  --destructive-foreground: #111821;
+  --success: #69a487;
+  --warning: #c99a5a;
+  --info: #78a0be;
+  --plum: #a88bb3;
+  --border: #28322e;
+  --border-strong: #39453f;
+  --input: #28322e;
+  --ring: #76947d;
+  color-scheme: dark;
+}
+
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent) transparent;
 }
 
 html, body, #root { height: 100%; }

@@ -1,14 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Voice Proxy Tester — DonkeyWork</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="/assets/index-JttU6YyF.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-EglYmGnd.css">
+    <title>Voice — andrewmorgan.ai</title>
+    <link rel="icon" type="image/svg+xml" href="/brand/am-ai-sage-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/brand/am-ai-sage-dark.svg" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Theme before first paint; stored choice wins, default dark.
+      document.documentElement.classList.toggle('dark', (localStorage.getItem('rvp.theme') ?? 'dark') === 'dark')
+    </script>
+    <script type="module" crossorigin src="/assets/index-OnBS3LdM.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DkU-OJou.css">
   </head>
   <body>
     <div id="root"></div>

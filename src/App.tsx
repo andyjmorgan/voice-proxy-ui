@@ -1,11 +1,12 @@
 /**
- * Voice Proxy Tester — app shell.
+ * Voice (andrewmorgan.ai) — realtime voice gateway tester, app shell.
  * Desktop: two-pane grid (Conversation | Events). Mobile: tab switch.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { SipSetupCard } from '@/components/SipSetupCard'
 import { ConnectivityCard } from '@/components/ConnectivityCard'
 import { ControlsBar } from '@/components/ControlsBar'
 import { ConversationPanel } from '@/components/ConversationPanel'
@@ -17,7 +18,7 @@ import { cn } from '@/lib/utils'
 function useTheme() {
   const [dark, setDark] = useState(
     () =>
-      (localStorage.getItem(LS.theme) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) ===
+      (localStorage.getItem(LS.theme) ?? 'dark') ===
       'dark',
   )
   useEffect(() => {
@@ -55,12 +56,11 @@ export default function App() {
       <header className="space-y-2.5 border-b border-border px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-[15px] font-bold text-white">
-              DW
-            </div>
-            <div>
-              <h1 className="text-base font-semibold leading-tight">Voice Proxy Tester</h1>
-              <p className="text-xs leading-tight text-muted-foreground max-sm:hidden">Realtime Voice Gateway</p>
+            <img src="/brand/am-ai-sage-light.svg" alt="andrewmorgan.ai" className="size-8 shrink-0 rounded-[21%] drop-shadow-sm dark:hidden" />
+            <img src="/brand/am-ai-sage-dark.svg" alt="andrewmorgan.ai" className="hidden size-8 shrink-0 rounded-[21%] dark:block" />
+            <div className="leading-none">
+              <h1 className="text-sm font-semibold tracking-tight">andrewmorgan.ai</h1>
+              <p className="mt-1 font-mono text-[11px] font-medium tracking-tight text-accent">voice</p>
             </div>
           </div>
           <Button variant="ghost" size="icon" onClick={toggle} title="Toggle theme" aria-label="Toggle theme">
@@ -68,6 +68,7 @@ export default function App() {
           </Button>
         </div>
         <ConnectivityCard />
+        <SipSetupCard />
       </header>
 
       <ControlsBar />
@@ -110,7 +111,7 @@ export default function App() {
       </main>
 
       <footer className="pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 text-center text-[11px] text-muted-foreground">
-        DonkeyWork · key is kept in your browser's localStorage only
+        andrewmorgan.ai · key is kept in your browser's localStorage only
       </footer>
     </div>
   )

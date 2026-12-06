@@ -69,7 +69,7 @@ export function ControlsBar() {
 
       <div className={cn('h-2 w-28 overflow-hidden rounded-full border border-border bg-secondary max-sm:flex-1', gated && 'opacity-40')} title="Mic level">
         <div
-          className="h-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-[width] duration-75"
+          className="h-full bg-primary transition-[width] duration-75"
           style={{ width: `${Math.min(100, micLevel * 100)}%` }}
         />
       </div>
