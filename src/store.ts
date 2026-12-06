@@ -41,7 +41,7 @@ export interface Turn {
 
 export type WsStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
-const AGGREGATE = new Set(['response.output_audio.delta', 'response.audio.delta', 'input_audio_buffer.append'])
+const AGGREGATE = new Set(['response.output_audio.delta', 'response.audio.delta', 'input_audio_buffer.append', 'session.output_audio.delta', 'session.input_audio.append'])
 
 // Per-chunk firehose: one event per ~100ms mic frame / audio chunk / token.
 // Hidden unless the Deltas toggle is on — each one is a store write, and the

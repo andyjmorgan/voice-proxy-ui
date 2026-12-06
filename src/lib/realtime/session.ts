@@ -1,3 +1,4 @@
+import { wireVoice } from './voices'
 /**
  * Realtime session controller: owns the WebSocket, the capture and playback
  * engines, and folds server events into the store. React components only
@@ -9,8 +10,9 @@
 
 import { CaptureEngine } from '@/lib/audio/capture'
 import { PlaybackEngine, browserPlaybackContext } from '@/lib/audio/playback'
-import { WIRE_RATE, bytesToBase64 } from '@/lib/audio/pcm'
+import { WIRE_RATE, base64ToBytes, bytesToBase64, pcm16ToFloat } from '@/lib/audio/pcm'
 import { useStore } from '@/store'
+import { isLocalModel, modelProtocol, modelUsesTurnPicker, modelUsesVoicePicker, resolveRealtimeModel, resolveTurnDetection, wireModel, type TurnDetection } from '@/lib/realtime/models'
 
 export const LS = {
   out: 'rvp.out',
@@ -22,15 +24,45 @@ export const LS = {
   mic: 'rvp.mic',
   spk: 'rvp.spk',
   barge: 'rvp.barge',
+  turn: 'rvp.turn',
 }
 
-export const DEFAULT_URL = 'wss://realtime.donkeywork.dev/v1/realtime'
+export const DEFAULT_URL = 'wss://realtime.donkeywork.dev'
 export const IS_IOS =
   typeof navigator !== 'undefined' &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
 type ServerEvent = { type: string } & Record<string, unknown>
+
+// GPT-Live's prompt template headings (live-prompting guide): the model reads
+// these policies; the gateway's own Live stack ignores what it can't act on.
+const LIVE_INSTRUCTIONS =
+  'You are a friendly voice assistant. Be concise.\n\n' +
+  'Backchannel policy: Use moderate backchannels. Acknowledge naturally without competing with the main response.\n\n' +
+  'Interruption policy: Stop speaking when the user interrupts. Listen to what they say.\n\n' +
+  'Delegation policy: Generate <|SpawnThinking|> when the request needs current information such as weather or news.'
+
+/** The Live endpoint next to a Realtime URL: same host, /v1/live/sessions. */
+/** The gateway's root: the URL box holds the gateway, not an endpoint (a
+ *  stored URL from before, ending in /v1/realtime, still works). */
+function endpoint(gateway: string, path: string): URL {
+  const url = new URL(gateway.trim())
+  url.pathname = url.pathname.replace(/\/v1\/(realtime|live\/sessions)\/?$/, '').replace(/\/+$/, '') + path
+  url.search = ''
+  url.hash = ''
+  return url
+}
+
+export function realtimeURL(gateway: string, model: string): string {
+  const url = endpoint(gateway, '/v1/realtime')
+  url.searchParams.set('model', model)
+  return url.toString()
+}
+
+export function liveURL(gateway: string): string {
+  return endpoint(gateway, '/v1/live/sessions').toString()
+}
 
 class SessionController {
   private ws: WebSocket | null = null
@@ -42,6 +74,13 @@ class SessionController {
   private speechStoppedAt = 0
   private responseCreateAt = 0
   private latencyShown = false
+  // Live protocol: one continuous conversation, transcripts as fragments
+  private live = false
+  private liveStarted = false
+  private liveSpeaker: 'user' | 'assistant' | null = null
+  private liveTurnN = 0
+  private liveTurnKey = ''
+  private delegationTurn = new Map<string, string>()
   bargeIn = localStorage.getItem(LS.barge) === null ? !IS_IOS : localStorage.getItem(LS.barge) === '1'
   // Output route: 'direct' renders cleanly but gives the echo canceller no
   // reference; 'element' is AEC-safe but Chromium stretches stream starts.
@@ -137,21 +176,36 @@ class SessionController {
 
   connect(): void {
     const base = (localStorage.getItem(LS.url) ?? DEFAULT_URL).trim()
-    const model = localStorage.getItem(LS.model) ?? 'gemma-4-26b'
+    const model = resolveRealtimeModel(localStorage.getItem(LS.model))
     const key = (localStorage.getItem(LS.key) ?? '').trim()
-    if (!key) return
+    if (!key && !isLocalModel(model)) return
     void this.unlockAudio()
-    const url = base + (base.includes('?') ? '&' : '?') + 'model=' + encodeURIComponent(model)
+    this.live = modelProtocol(model) === 'live'
+    this.liveStarted = false
+    this.liveSpeaker = null
+    this.delegationTurn.clear()
+    let url: string
+    try {
+      url = this.live ? liveURL(base) : realtimeURL(base, model)
+    } catch {
+      this.store.setWsStatus('error')
+      return
+    }
     this.store.setWsStatus('connecting')
     try {
-      this.ws = new WebSocket(url, ['realtime', 'openai-insecure-api-key.' + key])
+      this.ws = new WebSocket(url, key ? ['realtime', 'openai-insecure-api-key.' + key] : ['realtime'])
     } catch {
       this.store.setWsStatus('error')
       return
     }
     this.ws.onopen = () => {
       this.store.setWsStatus('connected')
+      if (this.live) {
+        this.sendLiveStart(model)
+        return
+      }
       this.sendVoice()
+      this.sendTurnDetection()
     }
     this.ws.onclose = (e) => {
       this.store.setWsStatus(e.code === 1000 ? 'disconnected' : 'error')
@@ -173,7 +227,14 @@ class SessionController {
   }
 
   disconnect(): void {
-    this.ws?.close(1000, 'bye')
+    if (this.live && this.connected) {
+      // graceful: the server answers session.closed (final usage), then closes
+      this.send({ type: 'session.close' })
+      const ws = this.ws
+      setTimeout(() => ws?.close(1000, 'bye'), 2000)
+    } else {
+      this.ws?.close(1000, 'bye')
+    }
     this.stopMic()
     this.playback?.flush()
     this.store.setWsStatus('disconnected')
@@ -190,7 +251,7 @@ class SessionController {
     this.store.logEvent(
       'out',
       type,
-      type === 'input_audio_buffer.append' ? { type, audio: `<${(ev.audio as string).length} b64 chars>` } : ev,
+      type === 'input_audio_buffer.append' || type === 'session.input_audio.append' ? { type, audio: `<${(ev.audio as string).length} b64 chars>` } : ev,
     )
   }
 
@@ -198,7 +259,10 @@ class SessionController {
    * registry lives server-side; an unknown name falls back and the
    * session.updated echo shows what was actually applied. */
   sendVoice(): void {
-    const voice = localStorage.getItem(LS.voice) ?? ''
+    if (this.live) return // fixed at session.start
+    const model = resolveRealtimeModel(localStorage.getItem(LS.model))
+    if (!modelUsesVoicePicker(model)) return
+    const voice = wireVoice(model, localStorage.getItem(LS.voice) ?? '')
     if (!voice) return
     this.send({ type: 'session.update', session: { audio: { output: { voice } } } })
   }
@@ -209,6 +273,81 @@ class SessionController {
     this.sendVoice()
   }
 
+  /** Pipeline only: Silero VAD + STT on the gateway, or the TYGER sidecar
+   * (turn-taking + transcription in one model). Switchable mid-session; a
+   * gateway without TYGER answers with an error event and stays on VAD. */
+  sendTurnDetection(): void {
+    if (this.live) return // Live has no turn detection settings
+    const model = resolveRealtimeModel(localStorage.getItem(LS.model))
+    if (!modelUsesTurnPicker(model)) return
+    const type = resolveTurnDetection(localStorage.getItem(LS.turn))
+    this.send({ type: 'session.update', session: { audio: { input: { turn_detection: { type } } } } })
+  }
+
+  /** Live: model, voice, instructions and delegation are fixed at startup.
+   * Hosted web_search delegation; on the gateway's own stack its tools serve it. */
+  private sendLiveStart(model: string): void {
+    const stored = localStorage.getItem(LS.voice) ?? ''
+    const voice = isLocalModel(model) && stored.includes('/') ? stored : 'marin'
+    this.send({
+      type: 'session.start',
+      event_id: 'event_start',
+      session: {
+        model: wireModel(model),
+        instructions: LIVE_INSTRUCTIONS,
+        audio: { format: { type: 'audio/pcm', rate: WIRE_RATE }, output: { voice } },
+        delegation: { type: 'responses', responses: { model: 'gpt-5.5', tools: [{ type: 'web_search' }], tool_choice: 'auto' } },
+      },
+    })
+  }
+
+  /** Live transcripts are timed fragments of one conversation: a change of
+   * speaker opens a new turn (a backchannel is its own short turn). */
+  private liveText(role: 'user' | 'assistant', delta: string): void {
+    if (!delta) return
+    if (this.liveSpeaker !== role) {
+      this.liveSpeaker = role
+      this.liveTurnKey = 'l' + ++this.liveTurnN
+      delta = delta.trimStart()
+    }
+    this.store.appendTurnText(this.liveTurnKey, role, delta)
+  }
+
+  private assistantTurnKey(): string {
+    if (this.liveSpeaker !== 'assistant') {
+      this.liveSpeaker = 'assistant'
+      this.liveTurnKey = 'l' + ++this.liveTurnN
+    }
+    return this.liveTurnKey
+  }
+
+  /** Delegated work (Responses events in response.event envelopes) as tool chips. */
+  private handleLiveDelegation(delegationID: string, ev: ServerEvent): void {
+    const store = this.store
+    const key = this.delegationTurn.get(delegationID) ?? this.assistantTurnKey()
+    this.delegationTurn.set(delegationID, key)
+    const item = (ev.item ?? {}) as {
+      id?: string; type?: string; name?: string; arguments?: string; output?: string; status?: string
+      action?: { query?: string }
+    }
+    if (ev.type === 'response.output_item.added' && item.id && item.type !== 'reasoning' && item.type !== 'message') {
+      store.upsertChip(key, item.id, () => undefined, item.type === 'web_search_call' ? 'web_search' : item.name)
+    }
+    if (ev.type === 'response.output_item.done' && item.id && item.type !== 'reasoning' && item.type !== 'message') {
+      store.upsertChip(key, item.id, (c) => {
+        c.status = item.status === 'failed' ? 'failed' : 'completed'
+        if (item.action?.query) c.args = item.action.query
+        else if (item.arguments) c.args = item.arguments
+        if (item.output) c.output = item.output
+      })
+    }
+  }
+
+  setTurnDetection(type: TurnDetection): void {
+    localStorage.setItem(LS.turn, type)
+    this.sendTurnDetection()
+  }
+
   /* ---------------- mic ---------------- */
 
   async startMic(): Promise<void> {
@@ -217,6 +356,12 @@ class SessionController {
       onLevel: (l) => this.store.setMicLevel(Math.min(1, l * 3)),
       onBlock: (pcm) => {
         if (!this.connected) return
+        if (this.live) {
+          // Full duplex by design: no gating (the output stream never stops,
+          // silence included), and nothing before session.started.
+          if (this.liveStarted) this.send({ type: 'session.input_audio.append', audio: bytesToBase64(pcm) })
+          return
+        }
         // Half-duplex: with barge-in off, drop frames while the assistant
         // speaks (capture keeps running so the meter stays live).
         if (!this.bargeIn && engine.audioActive()) {
@@ -258,6 +403,13 @@ class SessionController {
 
   sendText(text: string): void {
     if (!text.trim() || !this.connected) return
+    if (this.live) {
+      // Live typed input: a backend item, then continue the backend
+      this.liveText('user', text)
+      this.send({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } })
+      this.send({ type: 'response.create' })
+      return
+    }
     this.store.upsertTurn('text_' + Date.now(), 'user', (t) => {
       t.text = text
     })
@@ -275,6 +427,26 @@ class SessionController {
   private handleServerEvent(ev: ServerEvent): void {
     const store = this.store
     switch (ev.type) {
+      case 'session.started':
+        this.liveStarted = true
+        break
+      case 'session.output_audio.delta':
+        if (ev.delta) this.ensurePlayback().pushDelta(ev.delta as string)
+        break
+      case 'session.input_transcript.delta':
+        this.liveText('user', (ev.delta as string) ?? '')
+        break
+      case 'session.output_transcript.delta':
+        this.liveText('assistant', (ev.delta as string) ?? '')
+        break
+      case 'session.delegation.created': {
+        const d = (ev.delegation ?? {}) as { id?: string }
+        if (d.id) this.delegationTurn.set(d.id, this.assistantTurnKey())
+        break
+      }
+      case 'response.event':
+        this.handleLiveDelegation(String(ev.delegation_id), (ev.event ?? {}) as ServerEvent)
+        break
       case 'input_audio_buffer.speech_started': {
         store.setSpeech(true)
         // Barge-in: kill local audio — but only when something is actually
@@ -379,6 +551,16 @@ class SessionController {
       case 'response.done':
         this.playback?.endOfResponse()
         break
+      case 'x.backchannel': {
+        // TYGER ack ("mm-hm") over the user's turn: not a response, not
+        // history. Played only into silence so it never cuts a reply.
+        const engine = this.ensurePlayback()
+        if (ev.audio && engine.isIdle()) engine.playImmediate(pcm16ToFloat(base64ToBytes(ev.audio as string)))
+        store.upsertTurn('bc_' + Date.now(), 'assistant', (t) => {
+          t.text = '↳ ' + ((ev.text as string) ?? '')
+        })
+        break
+      }
       case 'error': {
         const err = (ev.error ?? {}) as { message?: string }
         store.upsertTurn('err_' + Date.now(), 'assistant', (t) => {

@@ -11,17 +11,26 @@ tester is preserved at `legacy-web/` for reference.
 
 ## Connecting
 
-- Gateway: `wss://realtime.donkeywork.dev/v1/realtime` (`?model=gemma-4-26b` /
-  `gemma-4-e4b` route to the pipeline backend; `gpt-realtime-mini` is the
-  OpenAI passthrough).
+- Gateway: `wss://realtime.donkeywork.dev/v1/realtime`
+  (`?model=gemma-4-26b` routes to the pipeline backend;
+  `gpt-realtime-mini` is the OpenAI passthrough).
 - Auth: browsers can't set WS headers, so the page uses the OpenAI subprotocol
   convention — `["realtime", "openai-insecure-api-key.<key>"]`. Key lives in
   the DonkeyWork Vault as `realtime-proxy`. **Never bake the key into this
   page** — it's user-entered, localStorage only.
-- Voice picker: sends `session.update audio.output.voice` with
-  `provider/preset` names resolved by the gateway's TTS registry (vibe
-  presets, kokoro). Applies on connect and live mid-session; "Default voice"
-  leaves the gateway's engine untouched.
+- Provider and voice pickers read `GET /v1/audio/voices` from the gateway.
+  Gemma pipeline sessions offer Vibe, Kokoro, OpenAI speech and Pocket. The
+  voice list contains only that provider's supported presets. Fresh browser
+  settings default to Pocket/Jane; compatible saved choices are preserved.
+- Pipeline selections use `audio.output.voice: "provider/preset"` and apply
+  to the next generation. Pocket streams 24 kHz PCM from office CPUs and
+  offers 26 preset voices with the English model. Vibe runs on the Spark.
+- GPT Realtime Mini offers only its ten native OpenAI voices. The client
+  sends bare voice names and requires disconnecting before changing voice.
+  VoiceChat has no provider or voice selector.
+- The conversation model and connection settings are locked while connected.
+  Changing the conversation model resets incompatible voice choices.
+
 
 ## Architecture
 
@@ -99,9 +108,23 @@ pinned users to stale bundles) and hashed assets as immutable.
 From this repo:
 
 ```sh
-docker build -t 192.168.0.140:5555/voiceproxy-tester/web:latest .
-docker push 192.168.0.140:5555/voiceproxy-tester/web:latest
-kubectl --context=attic -n voiceproxy-tester rollout restart deploy/voiceproxy-tester
+docker build -t 192.168.0.140:5555/voiceproxy-tester/web:pocket3-full-20260914 .
+docker push 192.168.0.140:5555/voiceproxy-tester/web:pocket3-full-20260914
+kubectl --context=attic apply -f /mnt/lab/k3s/clusters/attic/applications/voiceproxy-tester/deployment.yaml
+kubectl --context=attic -n voiceproxy-tester rollout status deploy/voiceproxy-tester
 ```
 
 Design note: Obsidian → `Personal/Projects/Realtime Voice Gateway/Notes/Design - Browser Tester (test-voiceproxy)`.
+
+
+## Reference voices
+
+Pocket's voice list comes from the running service. “Refresh voices” picks up
+voices added in another browser. “Add reference voice” uploads a named WAV
+using the gateway API key and selects the returned voice automatically.
+The control is available only when the service advertises full-model support.
+Use a 1–30 second, 16-bit PCM WAV, mono or stereo, at 8–48 kHz (maximum 6 MiB).
+Reference embeddings are shared across all three office replicas.
+
+The full Pocket model is deployed. Reference uploads are enabled; the shared
+`custom-alba-reference` voice is a tested example made from generated audio.

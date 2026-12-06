@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-fund --no-audit
 COPY index.html vite.config.ts tsconfig.json tailwind.config.ts postcss.config.js ./
 COPY src ./src
+COPY public ./public
 RUN npm run build
 
 FROM nginx:alpine
