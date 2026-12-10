@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { SipSetupCard } from '@/components/SipSetupCard'
 import { ConnectivityCard } from '@/components/ConnectivityCard'
 import { ControlsBar } from '@/components/ControlsBar'
 import { ConversationPanel } from '@/components/ConversationPanel'
@@ -68,7 +67,6 @@ export default function App() {
           </Button>
         </div>
         <ConnectivityCard />
-        <SipSetupCard />
       </header>
 
       <ControlsBar />
