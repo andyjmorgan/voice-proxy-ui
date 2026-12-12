@@ -1,6 +1,6 @@
 # voice-proxy-ui
 
-Voice, the andrewmorgan.ai browser tester for the Realtime Voice Gateway — live at
+Chatter, the andrewmorgan.ai browser tester for the Realtime Voice Gateway — live at
 **https://chatter.andrewmorgan.ai**.
 
 A React + TypeScript + Vite + Tailwind app on the andrewmorgan.ai design system
