@@ -1,5 +1,5 @@
 /**
- * Voice (andrewmorgan.ai) — realtime voice gateway tester, app shell.
+ * Chatter (andrewmorgan.ai) — realtime voice gateway tester, app shell.
  * Desktop: two-pane grid (Conversation | Events). Mobile: tab switch.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -59,7 +59,7 @@ export default function App() {
             <img src="/brand/am-ai-sage-dark.svg" alt="andrewmorgan.ai" className="hidden size-8 shrink-0 rounded-[21%] dark:block" />
             <div className="leading-none">
               <h1 className="text-sm font-semibold tracking-tight">andrewmorgan.ai</h1>
-              <p className="mt-1 font-mono text-[11px] font-medium tracking-tight text-accent">voice</p>
+              <p className="mt-1 font-mono text-[11px] font-medium tracking-tight text-accent">chatter</p>
             </div>
           </div>
           <Button variant="ghost" size="icon" onClick={toggle} title="Toggle theme" aria-label="Toggle theme">
