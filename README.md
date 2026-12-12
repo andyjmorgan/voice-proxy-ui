@@ -1,7 +1,7 @@
 # voice-proxy-ui
 
-Voice, the andrewmorgan.ai browser tester for the Realtime Voice Gateway — live at
-**https://voice.andrewmorgan.ai**.
+Chatter, the andrewmorgan.ai browser tester for the Realtime Voice Gateway — live at
+**https://chatter.andrewmorgan.ai**.
 
 A React + TypeScript + Vite + Tailwind app on the andrewmorgan.ai design system
 (Sage accent, IBM Plex, the am.ai mark, Radix primitives, light/dark, dark by default): talk to the gateway with the
@@ -101,7 +101,7 @@ npm run build    # tsc + production bundle
 
 Serving is GitOps'd in the lab repo, manifests at
 `clusters/office/applications/voiceproxy-tester/` (office cluster, ns
-`voiceproxy-tester`, cloudflared hostname `voice.andrewmorgan.ai`).
+`voiceproxy-tester`, cloudflared hostname `chatter.andrewmorgan.ai`).
 The nginx config serves `index.html` with `no-cache` (Cloudflare's edge once
 pinned users to stale bundles) and hashed assets as immutable.
 
